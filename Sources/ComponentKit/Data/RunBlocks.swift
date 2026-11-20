@@ -161,9 +161,11 @@ public struct RunBlock: View {
       if case .paused = status { Chip(Text("Stopped")) }
       if let figures { Count(figures) }
       if status.isWorking, let stop {
+        // Never squeezed: a long progress ("Building for debugging...") at phone width cut it to "St…".
         Button("Stop", systemImage: "stop.fill", action: stop)
           .buttonStyle(.dataSoft)
           .controlSize(.small)
+          .fixedSize()
       }
     }
     .padding(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 6))
