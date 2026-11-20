@@ -151,7 +151,8 @@ public struct Keycaps: View {
 }
 
 /// A line of shortcut hints, "keys + what they do", wrapping when it runs out of width (an editor's footer, an
-/// empty state, a palette).
+/// empty state, a palette). On iPhone and iPad it shows only while a hardware keyboard is connected
+/// (`KitDevice.hasKeyboard`): without one the keys can't be pressed.
 ///
 /// ```swift
 /// KeyHints([("⌘↩", "runs"), ("Tab", "completes"), ("⇧⌘F", "find in project"), ("esc", "closes")])
@@ -170,7 +171,11 @@ public struct KeyHints: View {
     self.hints = hints.map { (keys: $0.0, action: KitString(verbatim: String($0.1))) }
   }
 
-  public var body: some View {
+  @ViewBuilder public var body: some View {
+    if KitDevice.hasKeyboard { line }
+  }
+
+  private var line: some View {
     KitFlowLayout(spacing: 14, lineSpacing: 6) {
       ForEach(Array(hints.enumerated()), id: \.offset) { _, hint in
         HStack(spacing: 5) {

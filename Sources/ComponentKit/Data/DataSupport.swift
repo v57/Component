@@ -86,7 +86,10 @@ struct DataScroll<Content: View>: View {
     if flat {
       content
     } else {
+      // A grid wider than the screen flashes its indicators when it appears, so the columns past the edge are
+      // noticed (iPhone showed three of five with nothing saying more were there).
       ScrollView(axes) { content }
+        .scrollIndicatorsFlash(onAppear: axes.contains(.horizontal))
     }
   }
 }

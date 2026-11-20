@@ -62,4 +62,12 @@ public enum KitDevice {
       false
     #endif
   }
+
+  /// Puts the on-screen keyboard away (iPhone, iPad): after a Run whose results it would cover. Does nothing on
+  /// the desktop.
+  @MainActor public static func dismissKeyboard() {
+    #if canImport(UIKit) && !os(macOS) && !os(tvOS)
+      UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    #endif
+  }
 }
