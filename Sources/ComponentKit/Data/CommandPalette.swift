@@ -500,10 +500,11 @@ public struct PaletteItem: View {
       if let note {
         Text(note).font(.system(size: 11, weight: .medium)).foregroundStyle(Hue.orange.text).lineLimit(1).fixedSize()
       }
-      if let shortcut, !isSelected {
+      // Keys only with a keyboard to press them (iPhone and iPad without one showed ↩ on the selected row).
+      if let shortcut, !isSelected, KitDevice.hasKeyboard {
         Text(shortcut).font(.system(size: 12)).foregroundStyle(.kitQuiet).fixedSize()
       }
-      if isSelected {
+      if isSelected, KitDevice.hasKeyboard {
         HStack(spacing: 5) {
           Keycap("↩")
           if let returnLabel { Text(returnLabel).font(.system(size: 11)).foregroundStyle(.kitSecondary) }

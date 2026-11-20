@@ -99,6 +99,7 @@ public struct KitToolbar<Title: View>: View {
   #if os(iOS)
     @Environment(\.isPresented) private var isPresented
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.kitToolbarBackHidden) private var backHidden
   #endif
 
   /// A toolbar with any title view (a `KitTitle`, a `RichHeader(…, size: .title)` with an avatar, plain text).
@@ -134,7 +135,7 @@ public struct KitToolbar<Title: View>: View {
     ContToolbarLayout(spacing: idiom.size(8, touch: 10)) {
       HStack(spacing: idiom.size(8, touch: 10)) {
         #if os(iOS)
-          if isPresented {
+          if isPresented, !backHidden {
             ToolGroup(iconOnly: true) {
               Button("Back", systemImage: "chevron.left") { dismiss() }
             }
@@ -246,7 +247,24 @@ extension KitToolbar where Title == KitTitle {
   }
 }
 
+extension EnvironmentValues {
+  /// The page closes itself (`kitToolbarBackHidden`), so the toolbar draws no Back button.
+  @Entry var kitToolbarBackHidden = false
+}
+
 extension View {
+  /// Leaves out the Back button the toolbar adds to a presented page (iPhone, iPad): for a page with a close button
+  /// of its own that asks first (an editor with unsaved changes), where Back would dismiss it at once.
+  ///
+  /// ```swift
+  /// .fullScreenCover(item: $file) { file in
+  ///   EditorView(file).kitToolbar(file.name) { closeButton } title: { … } tools: { … }.kitToolbarBackHidden()
+  /// }
+  /// ```
+  public func kitToolbarBackHidden(_ isHidden: Bool = true) -> some View {
+    environment(\.kitToolbarBackHidden, isHidden)
+  }
+
   /// Puts the kit's toolbar at the top of this view, in the window's title bar (under the status bar on iPhone and
   /// iPad), in place of the system toolbar: the title, then the tools at the trailing edge, compacting by the kit's
   /// rule. The view's content scrolls on under it. `windowTitle` stays the window's (Window menu, Mission Control).
