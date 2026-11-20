@@ -489,11 +489,17 @@ public struct WelcomeAction: View {
               .fill(.kitFillSoft)
               .strokeBorder(.kitSeparator, lineWidth: 0.5)
           }
+        // The detail wraps to a second line: at phone width Hub's "Use your home Mac's or server's connection when
+        // you're away" lost its end.
         VStack(alignment: .leading, spacing: 1) {
-          Text(title).kitFont(.headline)
-          if let detail { Text(detail).kitFont(.callout).foregroundStyle(.kitSecondary) }
+          Text(title).kitFont(.headline).lineLimit(1)
+          if let detail {
+            Text(detail).kitFont(.callout).foregroundStyle(.kitSecondary)
+              .lineLimit(2)
+              .fixedSize(horizontal: false, vertical: true)
+          }
         }
-        .lineLimit(1)
+        .padding(.vertical, 4)
         Spacer(minLength: 0)
       }
       .padding(.horizontal, 10)
