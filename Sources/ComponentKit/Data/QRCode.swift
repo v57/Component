@@ -38,11 +38,38 @@ public struct KitQRCode: View {
     self.matrix = QRMatrix.encode(Array(text.utf8), correction: correction)
   }
 
+  /// A code as large as the space it's offered, plate and quiet zone included: the width of a phone's sheet, or a
+  /// square frame. It stays square.
+  public init(fitting text: String, correction: Correction = .medium) {
+    self.init(text, size: .infinity, correction: correction)
+  }
+
   public var body: some View {
+    if size.isFinite {
+      code(size: size)
+    } else {
+      GeometryReader { proxy in
+        code(size: fittingSize(min(proxy.size.width, proxy.size.height)))
+          .frame(width: proxy.size.width, height: proxy.size.height)
+      }
+      .aspectRatio(1, contentMode: .fit)
+    }
+  }
+
+  /// The code's side (without the plate) whose plate fills `side`: whole-point modules, with the quiet zone `code`
+  /// adds, the larger of 10pt and two modules
+  func fittingSize(_ side: CGFloat) -> CGFloat {
+    let count = CGFloat(matrix?.size ?? 21)
+    var module = (side / (count + 4)).rounded(.down)
+    if module < 5 { module = min(4, ((side - 20) / count).rounded(.down)) }
+    return max(1, module) * count
+  }
+
+  private func code(size: CGFloat) -> some View {
     let count = CGFloat(matrix?.size ?? 21)
     let module = max(1, (size / count).rounded(.down))
     let side = module * count
-    Canvas { context, _ in
+    return Canvas { context, _ in
       guard let matrix else { return }
       var path = Path()
       for y in 0..<matrix.size {
