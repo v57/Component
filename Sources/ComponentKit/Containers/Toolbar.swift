@@ -81,6 +81,23 @@ public struct KitTitle: View {
 
 // MARK: - In a system toolbar
 
+extension ToolbarItemPlacement {
+  /// The bar's leading edge, where a kit title or the Show Sidebar button goes: `.navigation`, and `.topBarLeading`
+  /// on iPhone and iPad. An unfolded iPhone Duo is a wide window on the phone idiom, and its bar puts `.navigation`
+  /// items at the trailing edge.
+  ///
+  /// ```swift
+  /// KitToolbarItem(placement: .kitLeading) { KitTitle("Blockers", systemImage: "shield") }
+  /// ```
+  public static var kitLeading: ToolbarItemPlacement {
+    #if os(iOS)
+      .topBarLeading
+    #else
+      .navigation
+    #endif
+  }
+}
+
 /// A toolbar item for kit views (`KitTitle`, `ToolGroup`, `KitSegmented`, a round button): they draw their own cards,
 /// so on macOS 26 and iOS 26 the toolbar's shared glass stays out from behind them. Before, it's a plain
 /// `ToolbarItem`. A kit menu opens from a kit view here (a `ToolGroup`'s button, a `KitMenuButton`), not from a bare
@@ -235,7 +252,7 @@ extension View {
   {
     navigationTitle(Text(windowTitle))
       .toolbar {
-        KitToolbarItem(placement: .navigation, content: content)
+        KitToolbarItem(placement: .kitLeading, content: content)
         ContTitleSpace()
       }
       .kitHidesSystemTitle()

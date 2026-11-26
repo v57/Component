@@ -311,6 +311,9 @@ public struct KitSidebar<Content: View, BottomBar: View>: View {
   @State private var reorder = ContReorderState()
   /// The rows are scrolled up under the navigation bar (iPhone: the bar's ground shows).
   @State private var isScrolledUnder = false
+  /// The safe area above the rows: the title bar's or the status bar's. An unfolded iPhone Duo has none (its status
+  /// items sit at the trailing edge), so an untitled sidebar gets its side inset there too.
+  @State private var topSafeArea: CGFloat = .infinity
   @Environment(\.kitIdiom) private var idiom
   @Environment(\.kitAppearsActive) private var appearsActive
   @Environment(\.kitSectionStyle) private var style
@@ -477,6 +480,10 @@ public struct KitSidebar<Content: View, BottomBar: View>: View {
     return ScrollView {
       ContSidebarStack(content: content, spacing: spacing, inset: inset, keepsBuilt: idiom.isTouch)
     }
+    #if os(iOS)
+      .contentMargins(.top, max(inset - topSafeArea, 0), for: .scrollContent)
+      .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topSafeArea = $0 }
+    #endif
     // The bottom bar's inset asks for the smallest size first, which a scroll view answers by laying out every row.
     .contFillsProposal()
     // The part the rows show in, under the title bar and above the bottom bar (both safe area here).
@@ -961,7 +968,7 @@ private struct ContShowSidebarItem: ToolbarContent {
 
   // The kit's own button, without the system's glass: a plain `ToolbarItem` button was the glass circle on iPad.
   var body: some ToolbarContent {
-    KitToolbarItem(placement: .navigation) {
+    KitToolbarItem(placement: .kitLeading) {
       if isHidden {
         ContShowSidebarButton(action: action, isVisible: isVisible)
           .transition(.identity)
