@@ -303,6 +303,7 @@ public struct KitSidebar<Content: View, BottomBar: View>: View {
   private let content: Content
   private let bottomBar: BottomBar
   private var statusView: AnyView?
+  private var activities: [SidebarActivity] = []
   private var returnAction: (@MainActor () -> Void)?
   private var primary: (@MainActor (AnyHashable) -> Void)?
   private var reveals = false
@@ -517,12 +518,21 @@ public struct KitSidebar<Content: View, BottomBar: View>: View {
     .contEdgeEffectHidden(.top, isOn: !ContBarGround.usesSystemEdge(idiom))
     .contScrolledUnderTop($isScrolledUnder)
     .contEdgeBar(.bottom) {
-      if showsBar {
-        ContSidebarBar(
-          searchText: searchText, prompt: searchPrompt, isSearching: isSearching, toggle: barToggle,
-          status: statusView, actions: { bottomBar })
-          .environment(\.contBarGround, KitColor.sidebar)
-          .background { ContEdgeFade(edge: .bottom, ground: .kitSidebar) }
+      if showsBar || !activities.isEmpty {
+        VStack(spacing: 0) {
+          ContSidebarActivity(items: activities)
+          if showsBar {
+            ContSidebarBar(
+              searchText: searchText, prompt: searchPrompt, isSearching: isSearching, toggle: barToggle,
+              status: statusView, actions: { bottomBar })
+          } else {
+            // The card's own gap from the sidebar's end, where there is no bar under it.
+            Color.clear.frame(height: inset)
+          }
+        }
+        .environment(\.contBarGround, KitColor.sidebar)
+        .background { ContEdgeFade(edge: .bottom, ground: .kitSidebar) }
+        .animation(.kit, value: activities.map(\.id))
       }
     }
     // Under the title bar (the traffic lights) or the status bar. The inset is read where it's drawn: an
@@ -654,6 +664,22 @@ public struct KitSidebar<Content: View, BottomBar: View>: View {
   public func status<Status: View>(@ViewBuilder _ content: () -> Status) -> Self {
     var sidebar = self
     sidebar.statusView = AnyView(content())
+    return sidebar
+  }
+
+  /// What the app is doing now, in a card above the bottom bar: a line each for a build, a sync, sessions running,
+  /// something waiting for the reader, up to three and then a count. A line with an action opens what it is about.
+  /// With no lines there is no card.
+  ///
+  /// ```swift
+  /// KitSidebar(selection: $repository) { … }
+  ///   .activity(fetching.map {
+  ///     SidebarActivity(id: $0.id, "Fetching \($0.name)", systemImage: "arrow.down.circle", status: .working)
+  ///   })
+  /// ```
+  public func activity(_ items: [SidebarActivity]) -> Self {
+    var sidebar = self
+    sidebar.activities = items
     return sidebar
   }
 

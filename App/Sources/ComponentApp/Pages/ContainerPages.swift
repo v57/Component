@@ -177,6 +177,10 @@ struct SectionsPage: View {
 // MARK: - Sidebar
 
 struct SidebarPage: View {
+  @State private var activitySelection: String?
+  @State private var activitySearch = ""
+  @State private var showsActivity = true
+  @State private var recents = KitRecents(key: "catalogRecents")
   @State private var selection: String? = "History"
   @State private var pickedNotes: Set<Int> = [1, 2]
   @State private var archived: Int?
@@ -492,6 +496,71 @@ struct SidebarPage: View {
 
             SidebarRow(value: file.id, file.name, systemImage: "doc").onDoubleClick { open(file) }   // one row
             """)
+          }
+        }
+      }
+      SpecimenSection(
+        "Activity, recents and empty sections",
+        note: "What the app is doing now in a card above the bar, the last things opened, and first steps in a section with no rows."
+      ) {
+        Columns {
+          WindowFrame(height: 470) {
+            KitSidebar(selection: $activitySelection, searchText: $activitySearch) {
+              KitSection("Recent", meta: ["\(recents.ids.count)"], systemImage: "clock", hue: .gray) {
+                ForEach(recents.ids, id: \.self) { name in
+                  SidebarRow(value: name, name, subtitle: "main · 2 to push", systemImage: "shippingbox")
+                }
+                if recents.ids.isEmpty {
+                  SectionEmptyActions("What you open shows here.") {
+                    Button("Open atlas", systemImage: "shippingbox") { recents.note("atlas") }
+                    Button("Open pebble", systemImage: "shippingbox") { recents.note("pebble") }
+                  }
+                }
+              }
+              KitSection("Remote", meta: ["No hosts"], systemImage: "globe", hue: .blue) {
+                SectionEmptyActions("Terminals on your servers, over SSH.") {
+                  Button("Add a Host", systemImage: "plus") {}
+                  Button("Scan a QR Code", systemImage: "qrcode.viewfinder") {}
+                }
+              }
+            }
+            .status { Label("On This Mac", systemImage: "laptopcomputer") }
+            .activity(
+              (showsActivity
+                ? [
+                  SidebarActivity(
+                    id: "build", "Building atlas", detail: "Compiling 12 of 40", systemImage: "hammer", hue: .orange,
+                    status: .working(progress: 0.3)
+                  ) {},
+                  SidebarActivity(
+                    id: "sync", "2 changes waiting for Apply", detail: "Folder sync · notes", systemImage: "arrow.triangle.2.circlepath",
+                    hue: .blue, status: .paused()),
+                  SidebarActivity(id: "fail", "Fetch failed", detail: "pebble: no route to host", systemImage: "arrow.down.circle", hue: .red, status: .failed),
+                  SidebarActivity(id: "more", "One more", systemImage: "clock"),
+                ] : []))
+          }
+          .frame(width: 300)
+          VStack(alignment: .leading, spacing: 12) {
+            Button(showsActivity ? "Finish the Work" : "Start Some Work") { withKitAnimation { showsActivity.toggle() } }
+              .buttonStyle(.kit)
+            Button("Clear Recents") { recents.clear() }.buttonStyle(.kit)
+            CodeSnippet(
+              """
+              KitSidebar(selection: $repository) {
+                KitSection("Recent", systemImage: "clock", hue: .gray) {
+                  ForEach(recents.ids.compactMap(repository)) { … }   // @State var recents = KitRecents(key: "recent")
+                }
+                KitSection("Remote", meta: ["No hosts"], systemImage: "globe") {
+                  SectionEmptyActions("Terminals on your servers, over SSH.") {
+                    Button("Add a Host", systemImage: "plus") { … }
+                  }
+                }
+              }
+              .activity(builds.map {
+                SidebarActivity(id: $0.id, "Building \\($0.name)", detail: $0.step, systemImage: "hammer",
+                                status: .working(progress: $0.progress)) { open($0) }
+              })
+              """)
           }
         }
       }
