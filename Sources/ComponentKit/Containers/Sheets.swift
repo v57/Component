@@ -159,7 +159,10 @@ public struct KitSheet<Icon: View, Content: View, Footer: View>: View {
         Spacer(minLength: KitMetrics.gutter).frame(height: KitMetrics.gutter)
       }
     }
-    .frame(width: sheetWidth)
+    // Over the window the card takes its width or the room there is, whichever is less: a wide sheet ran past the
+    // window's leading edge where it is short of that width (Hub's Add a Device on the unfolded iPhone Duo).
+    .frame(
+      minWidth: presentation == .overlay ? nil : sheetWidth, idealWidth: sheetWidth, maxWidth: sheetWidth)
     .background {
       // Over the window the overlay's card is the ground.
       if presentation != .overlay { Rectangle().fill(.kitPanel).ignoresSafeArea() }
