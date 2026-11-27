@@ -840,10 +840,16 @@ struct ContStickyCopyLine<Icon: View, Meta: View, Rows: View>: View {
             Spacer(minLength: 4)
             buttons
           }
+          // Still too wide (a short sidebar docks a section of several rows: the iPhone Duo's, unfolded): the line
+          // keeps to the card, cutting the meta, and its buttons scroll sideways. At their own width they ran past
+          // both edges of the card.
           VStack(alignment: .leading, spacing: 2) {
             heading(meta: true)
-            buttons
+            ScrollView(.horizontal) { buttons }
+              .scrollIndicators(.hidden)
+              .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
           }
+          .frame(maxWidth: .infinity, alignment: .leading)
           .padding(.vertical, 3)
         }
       } else {
