@@ -73,6 +73,22 @@ extension View {
 }
 
 extension View {
+  /// The ground behind a bar of the app's own that content scrolls on under (an editor's formatting bar in a bottom
+  /// safe-area inset): the pane's ground fading from the window's edge to clear at the bar's inner edge, as under the
+  /// kit's toolbar and the sidebar's bottom bar. The bar's cards draw opaque over it (`kitBar`).
+  ///
+  /// ```swift
+  /// Editor().safeAreaInset(edge: .bottom, spacing: 0) { FormattingBar().kitBarFade(.bottom) }
+  /// ```
+  public func kitBarFade(_ edge: VerticalEdge, ground: PaneGround = .content) -> some View {
+    let color: KitColor = ground == .content ? .window : .panel
+    return frame(maxWidth: .infinity)
+      .environment(\.contBarGround, color)
+      .background { ContEdgeFade(edge: edge, ground: color) }
+  }
+}
+
+extension View {
   /// A bar at `edge` the content scrolls under (the toolbar, the sidebar's bottom bar): a plain safe-area inset on
   /// every OS, with the system's scroll edge there off (macOS 26 and iOS 26), so newer systems look like the older
   /// ones. The bar brings its own `ContEdgeFade`.
