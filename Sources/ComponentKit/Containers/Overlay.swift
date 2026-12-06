@@ -287,7 +287,7 @@ private struct KitOverlayEntryView: View {
         // Black to the screen's edges; the content closes it itself (Close, Escape, a swipe down).
         Color.black
           .ignoresSafeArea()
-          .opacity(isShown ? 1 : 0)
+          .animation(.kitFast) { $0.opacity(isShown ? 1 : 0) }
       } else if !entry.isPassive {
         Rectangle()
           .fill(entry.style.isPopover ? AnyShapeStyle(Color.clear) : AnyShapeStyle(.kitScrim))
@@ -297,14 +297,19 @@ private struct KitOverlayEntryView: View {
           .accessibilityAddTraits(.isButton)
           .accessibilityLabel("Close")
           .accessibilityHidden(isDismissDisabled)
-          .opacity(isShown ? 1 : 0)
+          .animation(.kitFast) { $0.opacity(isShown ? 1 : 0) }
       }
+      // Only the fade and the scale animate. An animation on the whole stack keyed to `isShown` also animated
+      // whatever changed in the card as it closed (its controls disabled, its layout as the keyboard went away), so
+      // views were left behind where they had been: a sheet's Connect button's ground jumped up as the sheet closed
+      // on iPhone (App Review).
       card
-        .opacity(isShown ? 1 : 0)
-        .scaleEffect(isShown ? 1 : entry.style.isTop ? 0.98 : 0.96, anchor: scaleAnchor)
+        .animation(.kitFast) {
+          $0.opacity(isShown ? 1 : 0)
+            .scaleEffect(isShown ? 1 : entry.style.isTop ? 0.98 : 0.96, anchor: scaleAnchor)
+        }
     }
     .allowsHitTesting(isInteractive)
-    .animation(.kitFast, value: isShown)
     .onAppear { hasAppeared = true }
   }
 
@@ -351,6 +356,7 @@ private struct KitOverlayEntryView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: CGFloat.self) { max(0, $0.size.height - inset * 2) } action: { room = $0 }
         .environment(\.kitOverlayRoom, room)
+        .modifier(KitOverlayHeldPlace(isHeld: entry.isClosing))
     case .cover:
       body.frame(maxWidth: .infinity, maxHeight: .infinity)
     case .popover(let anchor, let edge):
@@ -362,6 +368,24 @@ private struct KitOverlayEntryView: View {
         }
       }
     }
+  }
+}
+
+/// A closing sheet or dialog stays where it was while it fades out. The keyboard going away as the card closes (its
+/// field let go, or the screen behind took the keyboard for one of its own) gave the card more room above it, so the
+/// card grew and moved under the fade: its footer slid down the screen (iPhone).
+private struct KitOverlayHeldPlace: ViewModifier {
+  let isHeld: Bool
+  /// The height the card had room for while it was open.
+  @State private var height: CGFloat = 0
+
+  func body(content: Content) -> some View {
+    let isHeld = isHeld && height > 0
+    content
+      .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if !self.isHeld { height = $0 } }
+      .frame(height: isHeld ? height : nil)
+      .frame(maxHeight: .infinity, alignment: .top)
+      .ignoresSafeArea(isHeld ? .keyboard : [], edges: .bottom)
   }
 }
 
