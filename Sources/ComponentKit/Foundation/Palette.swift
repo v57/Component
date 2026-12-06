@@ -9,6 +9,10 @@ public struct KitColor: ShapeStyle, Hashable, Sendable {
   /// Increase Contrast values; `nil` keeps the standard ones.
   var lightMore: RGBA?
   var darkMore: RGBA?
+  /// A text colour (black or white at an opacity): in a bar the content scrolls on under, it draws as the one opaque
+  /// colour it makes over the bar's ground (`contBarGround`), so a line passing under the bar doesn't show through
+  /// the bar's secondary and tertiary text.
+  var isText = false
 
   init(_ light: RGBA, _ dark: RGBA, more lightMore: RGBA? = nil, _ darkMore: RGBA? = nil) {
     self.light = light
@@ -17,8 +21,17 @@ public struct KitColor: ShapeStyle, Hashable, Sendable {
     self.darkMore = darkMore
   }
 
+  /// A text colour: `isText`.
+  static func text(_ light: RGBA, _ dark: RGBA, more lightMore: RGBA? = nil, _ darkMore: RGBA? = nil) -> KitColor {
+    var color = KitColor(light, dark, more: lightMore, darkMore)
+    color.isText = true
+    return color
+  }
+
   public func resolve(in environment: EnvironmentValues) -> Color {
-    rgba(in: environment).color
+    let top = rgba(in: environment)
+    if isText, let ground = environment.contBarGround { return top.over(ground.rgba(in: environment)).color }
+    return top.color
   }
 
   func rgba(in environment: EnvironmentValues) -> RGBA {
@@ -116,11 +129,11 @@ extension KitColor {
   static let elevated = KitColor(RGBA(0xffffff), RGBA(0x2e2e30))
 
   // Text
-  static let label = KitColor(.black(0.85), .white(0.88))
-  static let secondary = KitColor(.black(0.55), .white(0.62), more: .black(0.7), .white(0.78))
-  static let tertiary = KitColor(.black(0.3), .white(0.28), more: .black(0.5), .white(0.55))
-  static let quiet = KitColor(.black(0.5), .white(0.5), more: .black(0.7), .white(0.72))
-  static let sectionHeader = KitColor(.black(0.5), .white(0.55), more: .black(0.7), .white(0.72))
+  static let label = KitColor.text(.black(0.85), .white(0.88))
+  static let secondary = KitColor.text(.black(0.55), .white(0.62), more: .black(0.7), .white(0.78))
+  static let tertiary = KitColor.text(.black(0.3), .white(0.28), more: .black(0.5), .white(0.55))
+  static let quiet = KitColor.text(.black(0.5), .white(0.5), more: .black(0.7), .white(0.72))
+  static let sectionHeader = KitColor.text(.black(0.5), .white(0.55), more: .black(0.7), .white(0.72))
   static let link = KitColor(RGBA(0x0068da), RGBA(0x419cff))
 
   // Lines and fills (dark fields and tracks are wells, 30% black)
