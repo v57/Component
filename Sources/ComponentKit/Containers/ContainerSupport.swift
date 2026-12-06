@@ -104,8 +104,45 @@ extension View {
   public func kitEdgeBar<Bar: View>(
     _ edge: VerticalEdge, ground: PaneGround = .content, @ViewBuilder bar: () -> Bar
   ) -> some View {
-    let bar = bar()
-    return contFillsProposal().contEdgeBar(edge) { bar.kitBarFade(edge, ground: ground) }
+    modifier(ContKitEdgeBar(edge: edge, ground: ground, bar: bar()))
+  }
+}
+
+/// `kitEdgeBar`. On iPhone a top bar also takes the bar ground (`ContBarGround`) while a scroll view under it has its
+/// content up under it: the pane's ground opaque from the screen's top to the bar's inner edge, a short fade under it.
+/// The fade alone (from the screen's edge to clear at the bar's inner edge) is thin over a bar several rows tall under
+/// the kit's toolbar, whose own soft edge the bar turns off: a project's log in Code read through its title, its scheme
+/// › device and its Log/Issues picker, badges and icons in colour (2026-12-06). The system's soft edge, kept on there,
+/// faded the toolbar's rows but not the bar's lower ones. Content no scroll view reports (a text view of UIKit's)
+/// keeps the fade alone.
+private struct ContKitEdgeBar<Bar: View>: ViewModifier {
+  let edge: VerticalEdge
+  let ground: PaneGround
+  let bar: Bar
+  @State private var isScrolledUnder = false
+  @Environment(\.kitIdiom) private var idiom
+
+  func body(content: Content) -> some View {
+    if edge == .top, ContBarGround.usesEdgeBarGround(idiom) {
+      content
+        .contScrolledUnderTop($isScrolledUnder)
+        .contFillsProposal()
+        .contEdgeBar(edge) {
+          bar.kitBarFade(edge, ground: ground)
+            .background {
+              GeometryReader { proxy in
+                // As the fade: none for a bar with nothing in it. Up through the toolbar over the bar to the screen's
+                // top, so nothing shows between the two either.
+                if proxy.size.height > 0.5 {
+                  ContBarGroundFill(ground: ground == .content ? .window : .panel, isShown: isScrolledUnder)
+                    .ignoresSafeArea(.container, edges: .top)
+                }
+              }
+            }
+        }
+    } else {
+      content.contFillsProposal().contEdgeBar(edge) { bar.kitBarFade(edge, ground: ground) }
+    }
   }
 }
 
@@ -229,6 +266,10 @@ enum ContBarGround {
     #endif
     return false
   }
+
+  /// Whether a bar of the app's own under the top bar (`kitEdgeBar(.top)`) takes the ground while content is under it,
+  /// covering the top bar over it too: iPhone (2026-12-06). The system's soft edge fades only a bar's first rows.
+  static func usesEdgeBarGround(_ idiom: KitIdiom) -> Bool { idiom == .phone }
 
   /// Whether a scroll view's content has moved up under the bar over it: its offset past its rest (the top inset,
   /// where the bar ends). A scroll view with no top inset doesn't reach a bar (one below a picker row, a horizontal
