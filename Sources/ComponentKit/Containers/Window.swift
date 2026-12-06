@@ -173,18 +173,21 @@ public struct StatusBar<Content: View>: View {
 }
 
 extension View {
-  /// Adds a status bar card at the bottom of this pane (its content stays above it).
+  /// Adds a status bar card at the bottom of this pane: the content scrolls on under it, the pane's `ground` fading
+  /// behind the card.
   ///
   /// ```swift
   /// Editor().kitStatusBar(systemImage: "hammer", status: buildStatus) { Text("Test failed"); Text("Line 17") }
   /// ```
   public func kitStatusBar<Content: View>(
     systemImage: String? = nil, hue: Hue = .accent, status: WorkStatus = .idle,
-    alignment: HorizontalAlignment = .trailing, @ViewBuilder content: () -> Content
+    alignment: HorizontalAlignment = .trailing, ground: PaneGround = .content, @ViewBuilder content: () -> Content
   ) -> some View {
     // Filling the pane, the content isn't asked for its smallest size (a scroll view answers by laying out every row).
-    contFillsProposal().safeAreaInset(edge: .bottom, spacing: 0) {
+    // The pane's ground fades behind the card, as under every bar the content scrolls on under.
+    contFillsProposal().contEdgeBar(.bottom) {
       StatusBar(systemImage: systemImage, hue: hue, status: status, alignment: alignment, content: content)
+        .kitBarFade(.bottom, ground: ground)
     }
   }
 
@@ -200,12 +203,13 @@ extension View {
   /// ```
   public func kitStatusBar<Content: View>(
     isPresented: Bool, systemImage: String? = nil, hue: Hue = .accent, status: WorkStatus = .idle,
-    alignment: HorizontalAlignment = .trailing, @ViewBuilder content: () -> Content
+    alignment: HorizontalAlignment = .trailing, ground: PaneGround = .content, @ViewBuilder content: () -> Content
   ) -> some View {
     let content = content()
-    return contFillsProposal().safeAreaInset(edge: .bottom, spacing: 0) {
+    return contFillsProposal().contEdgeBar(.bottom) {
       if isPresented {
         StatusBar(systemImage: systemImage, hue: hue, status: status, alignment: alignment) { content }
+          .kitBarFade(.bottom, ground: ground)
           .transition(.opacity)
       }
     }

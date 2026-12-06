@@ -84,7 +84,28 @@ extension View {
     let color: KitColor = ground == .content ? .window : .panel
     return frame(maxWidth: .infinity)
       .environment(\.contBarGround, color)
-      .background { ContEdgeFade(edge: edge, ground: color) }
+      // A bar with nothing in it (its `if` off) fades nothing: the fade reaches into the safe area, over the bar above.
+      .background {
+        GeometryReader { proxy in
+          if proxy.size.height > 0.5 { ContEdgeFade(edge: edge, ground: color) }
+        }
+      }
+  }
+}
+
+extension View {
+  /// Puts a bar of the app's own at `edge` of this pane (a filter row under the toolbar, a path bar, a formatting
+  /// bar): the content scrolls on under it and the pane's `ground` fades behind it, as under the kit's toolbar. Never
+  /// stack such a row over the scroll view in a `VStack`: the content would stop at a hard edge.
+  ///
+  /// ```swift
+  /// KitList { … }.kitEdgeBar(.top) { KitSegmented(selection: $filter).padding(8) }
+  /// ```
+  public func kitEdgeBar<Bar: View>(
+    _ edge: VerticalEdge, ground: PaneGround = .content, @ViewBuilder bar: () -> Bar
+  ) -> some View {
+    let bar = bar()
+    return contFillsProposal().contEdgeBar(edge) { bar.kitBarFade(edge, ground: ground) }
   }
 }
 

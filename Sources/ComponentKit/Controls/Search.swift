@@ -18,6 +18,8 @@ public struct KitSearchField<Scope: KitOption>: View {
   var count: KitString?
   @FocusState private var isFocused: Bool
   @Environment(\.kitIdiom) private var idiom
+  /// In a bar the content scrolls on under: the field draws opaque over the bar's ground.
+  @Environment(\.contBarGround) private var barGround
 
   /// A search with a scope pop-up over `scopes`. The prompt and count are keys (literals), looked up in the app's
   /// strings.
@@ -114,7 +116,7 @@ public struct KitSearchField<Scope: KitOption>: View {
         trailing: status != .idle ? (metrics.height - metrics.icon) / 2 : metrics.trailing))
     .frame(height: metrics.height)
     .background {
-      shape.fill(isFocused ? AnyShapeStyle(KitColor.control) : AnyShapeStyle(.kitField))
+      shape.fill((isFocused ? KitColor.control : KitColor.field).overBarGround(barGround))
     }
     .ctlFieldRing(isFocused || failed, hue: failed ? .red : .accent, cornerRadius: metrics.radius)
     .contentShape(shape)
