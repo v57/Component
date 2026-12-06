@@ -140,7 +140,16 @@ public struct KitPalette<Scope: View, Content: View>: View {
           LazyVStack(spacing: KitMetrics.gutter) { content }
             .environment(\.dataPaletteLazyRows, true)
             .id(Self.top)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+              // Never animated. The scroll view's height follows this measure, and the measure follows the rows the
+              // lazy stack builds for that height: a change made in an animated transaction (the overlay fading in
+              // under an animation of the whole card) grew the scroll view a frame at a time, each frame built
+              // other rows and measured anew, and each new measure started the animation again, so the iPhone app
+              // spun on its layout for good (Markdown's Quick Open, App Review).
+              var transaction = Transaction()
+              transaction.disablesAnimations = true
+              withTransaction(transaction) { contentHeight = height }
+            }
         }
         .scrollIndicators(.never)
         .frame(height: min(contentHeight, maxHeight))
