@@ -590,12 +590,14 @@ final class KitMenuModel {
   }
 
   /// A key typed while the menu is open: picks the enabled row (in the open submenu first) whose one-character hint it
-  /// is. True when one did.
-  func activate(key: String) -> Bool {
-    if openSubmenu != nil, let child, child.activate(key: key) { return true }
+  /// is, also as `latin`, the key in the user's Latin layout (`KitKeyboard.latin`), so a row's letter works whatever
+  /// the input language. True when one did.
+  func activate(key: String, latin: String? = nil) -> Bool {
+    if openSubmenu != nil, let child, child.activate(key: key, latin: latin) { return true }
     guard key.count == 1 else { return false }
+    let keys = Set([key.lowercased(), (latin ?? KitKeyboard.latin(key)).lowercased()])
     let match = rows.values.first { row in
-      row.isEnabled && row.hint.map { $0.count == 1 && $0.lowercased() == key.lowercased() } == true
+      row.isEnabled && row.hint.map { $0.count == 1 && keys.contains($0.lowercased()) } == true
     }
     guard let match else { return false }
     match.trigger()
@@ -1657,7 +1659,7 @@ struct KitMenuOverlay<Content: View>: View {
     .onKeyPress(phases: .down) { press in
       guard press.modifiers.subtracting(.shift).isEmpty else { return .ignored }
       if model.type(press.characters, isDelete: press.key == .delete) { return .handled }
-      return model.activate(key: press.characters) ? .handled : .ignored
+      return model.activate(key: press.characters, latin: KitKeyboard.latin(press)) ? .handled : .ignored
     }
     .onAppear {
       model.anchor = anchor
@@ -2053,7 +2055,8 @@ struct KitCarriedEnvironment {
       case 123: model.openHighlightedSubmenu(false)
       case 36, 76, 49: model.activate()
       case 53: dismiss()
-      default: if let characters { _ = model.activate(key: characters) }
+      default:
+        if let characters { _ = model.activate(key: characters, latin: KitKeyboard.latin(characters, keyCode: keyCode)) }
       }
       return true
     }
