@@ -552,7 +552,9 @@ public struct KitGrid<Row: Identifiable, Footer: View>: View {
     .background(.kitField, in: RoundedRectangle(cornerRadius: KitMetrics.radiusCard, style: .continuous))
     .clipShape(RoundedRectangle(cornerRadius: KitMetrics.radiusCard, style: .continuous))
     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { available = $0 }
-    .focusable(!editing)
+    // `.edit`: a click focuses the grid whatever the Mac's keyboard navigation setting (the default interactions
+    // left it unfocused with Keyboard navigation off, and its keys went to the window's search field).
+    .focusable(!editing, interactions: .edit)
     .focused($isFocused)
     .focusEffectDisabled()
     .onKeyPress(keys: [.upArrow, .downArrow, .leftArrow, .rightArrow, .return, .escape, .tab]) { press in
@@ -684,6 +686,10 @@ public struct KitGrid<Row: Identifiable, Footer: View>: View {
           .font(cellFont(column))
           .multilineTextAlignment(column.alignment == .trailing ? .trailing : .leading)
           .focused($isFieldFocused)
+          // The field exists only once `editing` is on, and the grid stops being focusable in the same update, so
+          // the focus asked for in `beginEditing` found no field and went to the window's next one (the search field
+          // took the typing). It's asked for again once the field is in the window.
+          .onAppear { DispatchQueue.main.async { isFieldFocused = true } }
           .onSubmit { commit(row, column) }
           .onKeyPress(.escape) {
             cancelEditing()
@@ -818,6 +824,9 @@ public struct KitGrid<Row: Identifiable, Footer: View>: View {
   }
 
   private func handle(_ press: KeyPress, visible: [(row: Row, depth: Int, hasChildren: Bool)]) -> KeyPress.Result {
+    // A cell being edited keeps its keys: the field is inside the grid, so its presses reach this handler too, and
+    // Return here began the edit again (the draft reset to the old value) before the field could submit it.
+    guard !editing else { return .ignored }
     let shown = visible.map(\.row)
     let ids = shown.map(\.id)
     switch press.key {
