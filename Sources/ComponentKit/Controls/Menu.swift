@@ -116,6 +116,12 @@ extension View {
     environment(\.kitMenuHint, hint)
   }
 
+  /// Leaves the menu open when this row (a `Button` or a `Toggle`) is picked: one that changes what the menu lists
+  /// ("Refresh Devices"), or a switch among several.
+  public func kitMenuKeepsOpen(_ keepsOpen: Bool = true) -> some View {
+    environment(\.kitMenuKeepsOpen, keepsOpen)
+  }
+
   /// Draws a menu row highlighted, as under the pointer (mockups and previews of a `KitMenu`); a highlighted
   /// `KitSubmenu` shows its menu.
   public func kitMenuHighlighted(_ isHighlighted: Bool = true) -> some View {
@@ -236,6 +242,7 @@ extension EnvironmentValues {
   @Entry var kitMenuPreview: KitMenuPreviewItem? = nil
   @Entry var kitMenuFilter: KitMenuFilterText? = nil
   @Entry var kitMenuHint: String? = nil
+  @Entry var kitMenuKeepsOpen: Bool = false
   @Entry var kitMenuForcedHighlight: Bool = false
   @Entry var kitMenuModel: KitMenuModel? = nil
   /// The size of the menu's window (submenus open on the side that has room).
@@ -519,10 +526,10 @@ final class KitMenuModel {
     if highlighted == id { highlighted = nil }
   }
 
-  /// Runs a row's action, then closes the menu, as a menu does.
-  func perform(_ action: () -> Void) {
+  /// Runs a row's action, then closes the menu, as a menu does, unless the row keeps it open (`kitMenuKeepsOpen`).
+  func perform(keepsOpen: Bool = false, _ action: () -> Void) {
     action()
-    dismiss()
+    if !keepsOpen { dismiss() }
   }
 
   /// How long the press that opened the menu, still held and dragged through it, rests on a submenu row before it
@@ -819,9 +826,10 @@ extension EnvironmentValues {
 }
 
 extension View {
-  /// A submenu's rows don't take its own row's hint, second line, sentence or filter words.
+  /// A submenu's rows don't take its own row's hint, second line, sentence, filter words or staying open.
   func kitMenuRowsReset() -> some View {
     environment(\.kitMenuHint, nil)
+      .environment(\.kitMenuKeepsOpen, false)
       .environment(\.kitMenuDetail, nil)
       .environment(\.kitMenuPreview, nil)
       .environment(\.kitMenuFilter, nil)
@@ -833,7 +841,7 @@ struct KitMenuHasIcon: PreferenceKey {
   static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
-/// `Button` in a kit menu: a row that runs its action and closes the menu.
+/// `Button` in a kit menu: a row that runs its action and closes the menu (`kitMenuKeepsOpen` leaves it open).
 struct KitMenuItemStyle: PrimitiveButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     KitMenuItem(configuration: configuration)
@@ -843,17 +851,18 @@ struct KitMenuItemStyle: PrimitiveButtonStyle {
 private struct KitMenuItem: View {
   let configuration: PrimitiveButtonStyleConfiguration
   @Environment(\.kitMenuModel) private var model
+  @Environment(\.kitMenuKeepsOpen) private var keepsOpen
 
   var body: some View {
     KitMenuRow(role: configuration.role, trigger: { perform() }) { configuration.label }
   }
 
   private func perform() {
-    if let model { model.perform { configuration.trigger() } } else { configuration.trigger() }
+    if let model { model.perform(keepsOpen: keepsOpen) { configuration.trigger() } } else { configuration.trigger() }
   }
 }
 
-/// `Toggle` in a kit menu: a row with a check, closing the menu as it flips.
+/// `Toggle` in a kit menu: a row with a check, closing the menu as it flips (`kitMenuKeepsOpen` leaves it open).
 struct KitMenuToggleStyle: ToggleStyle {
   func makeBody(configuration: Configuration) -> some View {
     KitMenuToggle(configuration: configuration)
@@ -863,13 +872,14 @@ struct KitMenuToggleStyle: ToggleStyle {
 private struct KitMenuToggle: View {
   let configuration: ToggleStyleConfiguration
   @Environment(\.kitMenuModel) private var model
+  @Environment(\.kitMenuKeepsOpen) private var keepsOpen
 
   var body: some View {
     KitMenuRow(checked: configuration.isOn, trigger: { flip() }) { configuration.label }
   }
 
   private func flip() {
-    if let model { model.perform { configuration.isOn.toggle() } } else { configuration.isOn.toggle() }
+    if let model { model.perform(keepsOpen: keepsOpen) { configuration.isOn.toggle() } } else { configuration.isOn.toggle() }
   }
 }
 

@@ -24,6 +24,17 @@ import Testing
   #expect(model.type("", isDelete: true))
 }
 
+@MainActor @Test func pickingARowClosesTheMenuUnlessItKeepsItOpen() {
+  let model = KitMenuModel()
+  var closed = 0
+  var ran = 0
+  model.dismiss = { closed += 1 }
+  model.perform(keepsOpen: true) { ran += 1 }
+  #expect(ran == 1 && closed == 0)
+  model.perform { ran += 1 }
+  #expect(ran == 2 && closed == 1)
+}
+
 @MainActor @Test func submenuFiltersWithItsParentsText() {
   let parent = KitMenuModel()
   let child = KitMenuModel()

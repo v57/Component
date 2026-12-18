@@ -193,6 +193,7 @@ FileRow(file)
 | `KitMenuFooter(_:subtitle:message:systemImage:)` | What the menu acts on, under a divider at its end. |
 | `KitMenuShare` | A row that opens the system share sheet once the menu has closed. |
 | `kitMenuHint(_:)`, `kitMenuDetail(_:)` | A shortcut or count at a row's end; a second line under its title. |
+| `kitMenuKeepsOpen(_:)` | Leaves the menu open when the row is picked: one that changes what the menu lists ("Refresh Devices"). |
 | `kitMenuPreview(_:isDanger:)`, `KitMenuPreview` | What picking a row does, in a panel at the menu's end (the Mac). |
 | `KitMenuFilter(_:total:empty:)`, `kitMenuFilter(_:kind:)` | A filter field for a long list and the words a row matches by. |
 | `KitMenuGrid(columns:content:)`, `KitMenuTile` | Tiles for picking one of many things of one kind (devices, simulators). |
