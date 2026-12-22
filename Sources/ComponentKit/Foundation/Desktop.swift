@@ -27,6 +27,8 @@ public enum KitDesktop {
       _ = target.withCString(encodedAs: UTF16.self) { file in
         "open".withCString(encodedAs: UTF16.self) { verb in ShellExecuteW(nil, verb, file, nil, nil, SW_SHOWNORMAL) }
       }
+    #elseif os(Android)
+      SystemFiles.open(url)
     #else
       run("/usr/bin/xdg-open", [url.isFileURL ? url.path : url.absoluteString])
     #endif
@@ -47,6 +49,9 @@ public enum KitDesktop {
       {
         UIApplication.shared.open(files)
       }
+    #elseif os(Android)
+      // Files shows the user's Downloads; an app's own files, which it can't, open the share sheet instead.
+      if let url = urls.first { SystemFiles.reveal(url) }
     #else
       if let folder = urls.first?.deletingLastPathComponent() { open(folder) }
     #endif
