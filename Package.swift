@@ -22,7 +22,7 @@ let package = Package(
     .testTarget(name: "ComponentKitTests", dependencies: ["ComponentKit"]),
   ])
 
-#if os(Windows) || os(Linux)
+#if os(Windows) || os(Linux) || V57_ANDROID
 // Off Apple platforms SwiftUI is v57/SwiftUI: GitHub's main branch, or the checkout next to this one with
 // `V57_LOCAL=1`. The catalog app is its own package in App/.
 let swiftUI: Package.Dependency = Context.environment["V57_LOCAL"] == nil

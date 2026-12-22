@@ -22,7 +22,7 @@ let package = Package(
       ])
   ])
 
-#if os(Windows) || os(Linux)
+#if os(Windows) || os(Linux) || V57_ANDROID
 // Off Apple platforms SwiftUI is v57/SwiftUI: GitHub's main branch, or the checkout next to this repository with
 // `V57_LOCAL=1`. Only here: on Apple platforms v57/SwiftUI (with its swift-syntax) stays out of the package graph
 // Xcode resolves.
@@ -49,5 +49,10 @@ package.products.append(.library(name: "ComponentWinUI", type: .dynamic, targets
 package.targets.append(
   .executableTarget(name: "Component", dependencies: entryDependencies, swiftSettings: entrySettings))
 package.products.append(.executable(name: "Component", targets: ["Component"]))
+#elseif V57_ANDROID
+// On Android the app is a shared library the Kotlin host loads (SwiftUI's Android/scripts/build-app --package-path
+// <this folder> --product ComponentAndroid).
+package.targets.append(.target(name: "Component", dependencies: entryDependencies, swiftSettings: entrySettings))
+package.products.append(.library(name: "ComponentAndroid", type: .dynamic, targets: ["Component"]))
 #endif
 #endif

@@ -13,7 +13,7 @@ import SwiftUI
 /// Label("On My \(KitDevice.name)", systemImage: KitDevice.systemImage)
 /// ```
 public enum KitDevice {
-  /// "Mac", "iPad", "iPhone", "Apple TV", or "PC" (Windows) / "Computer" (Linux).
+  /// "Mac", "iPad", "iPhone", "Apple TV", "PC" (Windows), "Tablet" / "Phone" (Android) or "Computer" (Linux).
   @MainActor public static var name: String {
     #if os(macOS)
       "Mac"
@@ -23,15 +23,17 @@ public enum KitDevice {
       UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
     #elseif os(Windows)
       "PC"
+    #elseif os(Android)
+      AndroidDevice.isTablet ? "Tablet" : "Phone"
     #else
       "Computer"
     #endif
   }
 
   /// The name inside a sentence ("on this \(KitDevice.nameInSentence)"): the brand names keep their capitals, the
-  /// generic "computer" (Linux) doesn't.
+  /// generic "computer" (Linux), "tablet" and "phone" (Android) don't.
   @MainActor public static var nameInSentence: String {
-    name == "Computer" ? "computer" : name
+    ["Computer", "Tablet", "Phone"].contains(name) ? name.lowercased() : name
   }
 
   /// The SF Symbol for the device.
@@ -42,6 +44,8 @@ public enum KitDevice {
       "appletv"
     #elseif canImport(UIKit)
       UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+    #elseif os(Android)
+      AndroidDevice.isTablet ? "ipad" : "iphone"
     #else
       "desktopcomputer"
     #endif
