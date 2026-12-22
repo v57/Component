@@ -218,7 +218,7 @@ struct CtlFieldContent: ViewModifier {
 
   func body(content field: Content) -> some View {
     let styled = field.autocorrectionDisabled(!content.isProse)
-    #if os(iOS) || os(visionOS)
+    #if os(iOS) || os(visionOS) || os(Android)
       return styled
         .textInputAutocapitalization(content.isProse ? nil : .never)
         .keyboardType(keyboard)
@@ -228,7 +228,7 @@ struct CtlFieldContent: ViewModifier {
     #endif
   }
 
-  #if os(iOS) || os(visionOS)
+  #if os(iOS) || os(visionOS) || os(Android)
     private var keyboard: UIKeyboardType {
       switch content {
       case .text: .default

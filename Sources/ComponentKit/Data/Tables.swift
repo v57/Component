@@ -685,6 +685,11 @@ public struct KitGrid<Row: Identifiable, Footer: View>: View {
           .textFieldStyle(.plain)
           .font(cellFont(column))
           .multilineTextAlignment(column.alignment == .trailing ? .trailing : .leading)
+          // Data is kept as typed: no corrections, no capital first letter.
+          .autocorrectionDisabled()
+          #if os(iOS) || os(visionOS) || os(Android)
+            .textInputAutocapitalization(.never)
+          #endif
           .focused($isFieldFocused)
           // The field exists only once `editing` is on, and the grid stops being focusable in the same update, so
           // the focus asked for in `beginEditing` found no field and went to the window's next one (the search field
