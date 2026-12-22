@@ -96,7 +96,7 @@ public struct KitToolbar<Title: View>: View {
     /// The app's menus, which the bar draws at its leading end (`ContMenuBar`).
     @Environment(\.windowMenuBar) private var menus
   #endif
-  #if os(iOS)
+  #if os(iOS) || os(Android)
     @Environment(\.isPresented) private var isPresented
     @Environment(\.dismiss) private var dismiss
     @Environment(\.kitToolbarBackHidden) private var backHidden
@@ -134,7 +134,7 @@ public struct KitToolbar<Title: View>: View {
     let height = barHeight
     ContToolbarLayout(spacing: idiom.size(8, touch: 10)) {
       HStack(spacing: idiom.size(8, touch: 10)) {
-        #if os(iOS)
+        #if os(iOS) || os(Android)
           if isPresented, !backHidden {
             ToolGroup(iconOnly: true) {
               Button("Back", systemImage: "chevron.left") { dismiss() }

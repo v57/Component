@@ -558,7 +558,8 @@ private struct KitOverlayItemContent<Item: Identifiable, Overlay: View>: View {
 /// Moves focus into the top overlay's card and keeps it there. On the Mac its first text field takes focus (or the
 /// card, when it has none), Tab cycles through the card's fields, and Escape goes to the card's Cancel button
 /// (`.keyboardShortcut(.cancelAction)`) or, without one, closes the overlay. On iPad the field focused behind the
-/// overlay lets go, and Escape from a field in the card closes it.
+/// overlay lets go, and Escape from a field in the card closes it. On Android the system's Back does what Escape does
+/// on the Mac.
 private struct KitOverlayFocus: ViewModifier {
   let isTop: Bool
   let dismiss: @MainActor () -> Void
@@ -580,6 +581,17 @@ private struct KitOverlayFocus: ViewModifier {
           guard isTop else { return }
           UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         }
+    #elseif os(Android)
+      // The system's Back presses the first Cancel button (`.cancelAction`) it finds: the card's own, else this one.
+      content.overlay {
+        if isTop {
+          Button("", action: dismiss)
+            .buttonStyle(.plain)
+            .keyboardShortcut(.cancelAction)
+            .frame(width: 0, height: 0)
+            .accessibilityHidden(true)
+        }
+      }
     #else
       content
     #endif

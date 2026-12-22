@@ -2037,6 +2037,10 @@ private struct ContSidebarColumn: ViewModifier {
   func body(content: Content) -> some View {
     content.navigationSplitViewColumnWidth(
       min: KitMetrics.sidebarMinWidth(idiom), ideal: KitMetrics.sidebarWidth, max: KitMetrics.sidebarMaxWidth(idiom))
+      #if os(Android)
+        // The activity's own title bar would sit over both columns: pages bring the kit's (`kitToolbar`) instead.
+        .toolbar(.hidden, for: .navigationBar)
+      #endif
   }
 }
 
