@@ -9,6 +9,9 @@ import SwiftUI
 #if canImport(ScreenCaptureKit) && os(macOS)
   import ScreenCaptureKit
 #endif
+#if os(Android)
+  import PlatformCamera
+#endif
 
 // MARK: - Reading codes
 
@@ -27,7 +30,13 @@ public enum KitQRReader {
       guard let image = CIImage(data: data) else { return [] }
       return codes(in: image)
     #else
-      return []
+      guard let picture = KitImages.pixels(data, maxPixel: 2048) else { return [] }
+      let luma = picture.rgba.withUnsafeBytes { rgba in
+        stride(from: 0, to: rgba.count - 3, by: 4).map { i in
+          UInt8((Int(rgba[i]) * 77 + Int(rgba[i + 1]) * 150 + Int(rgba[i + 2]) * 29) >> 8)
+        }
+      }
+      return QRDecoder.codes(luma: luma, width: picture.width, height: picture.height)
     #endif
   }
 
@@ -96,6 +105,12 @@ public struct KitQRScanner: View {
       #if canImport(AVFoundation) && (os(iOS) || os(macOS))
         if model.state == .running {
           CameraPreview(session: model.session).clipShape(shape)
+          ScanCorners().stroke(KitColor.qrPlate.opacity(0.9), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            .padding(28)
+        }
+      #elseif os(Android)
+        if model.state == .running {
+          CameraViewfinderView(model.viewfinder).clipShape(shape)
           ScanCorners().stroke(KitColor.qrPlate.opacity(0.9), style: StrokeStyle(lineWidth: 3, lineCap: .round))
             .padding(28)
         }
@@ -201,6 +216,26 @@ final class ScannerModel {
       let session = session
       DispatchQueue.global(qos: .userInitiated).async { session.stopRunning() }
     }
+  #elseif os(Android)
+    @ObservationIgnored private(set) lazy var viewfinder = CameraViewfinder(onFrame: reader.look)
+    @ObservationIgnored private lazy var reader = FrameReader { [weak self] text in
+      Task { @MainActor in self?.found(text) }
+    }
+
+    func start() {
+      Task {
+        await viewfinder.start()
+        state =
+          switch viewfinder.state {
+          case .starting: .starting
+          case .running: .running
+          case .denied: .denied
+          case .unavailable: .unavailable
+          }
+      }
+    }
+
+    func stop() { viewfinder.stop() }
   #else
     func start() { state = .unavailable }
     func stop() {}
@@ -267,4 +302,27 @@ final class ScannerModel {
       func updateNSView(_ view: NSView, context: Context) {}
     }
   #endif
+#endif
+
+#if os(Android)
+  /// Reads QR codes from camera frames, a few a second.
+  private final class FrameReader: @unchecked Sendable {
+    let found: @Sendable (String) -> Void
+    private let queue = DispatchQueue(label: "dev.v57.kit.qr-scanner", qos: .userInitiated)
+    private let lock = NSLock()
+    private var isBusy = false
+
+    init(found: @escaping @Sendable (String) -> Void) { self.found = found }
+
+    /// Frames that come while one is being read are skipped.
+    func look(_ frame: CameraFrame) {
+      guard lock.withLock({ isBusy ? false : { isBusy = true; return true }() }) else { return }
+      queue.async { [self] in
+        for text in QRDecoder.codes(luma: frame.luma, width: frame.width, height: frame.height) { found(text) }
+        // A little rest between looks keeps the device cool.
+        Thread.sleep(forTimeInterval: 0.1)
+        lock.withLock { isBusy = false }
+      }
+    }
+  }
 #endif

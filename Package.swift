@@ -14,7 +14,11 @@ let package = Package(
   targets: [
     .target(
       name: "ComponentKit",
-      dependencies: [.product(name: "PlatformLanguages", package: "Platform")],
+      dependencies: [
+        .product(name: "PlatformLanguages", package: "Platform"),
+        // KitQRScanner's camera, where there's no AVFoundation
+        .product(name: "PlatformCamera", package: "Platform", condition: .when(platforms: [.android])),
+      ],
       // Release builds leave out Swift 6's dynamic actor-isolation checks: a runtime call (swift_task_isCurrentExecutor)
       // at the start of each MainActor closure handed to SwiftUI, about 1,000 of them, 7% of the kit's code. Debug
       // keeps them, so a closure that runs off the main thread still traps there.
@@ -30,5 +34,6 @@ let swiftUI: Package.Dependency = Context.environment["V57_LOCAL"] == nil
 package.dependencies.append(swiftUI)
 for target in package.targets where target.name == "ComponentKit" {
   target.dependencies.append(.product(name: "SwiftUI", package: "SwiftUI"))
+  target.dependencies.append(.product(name: "SwiftUIPortability", package: "SwiftUI", condition: .when(platforms: [.android])))
 }
 #endif

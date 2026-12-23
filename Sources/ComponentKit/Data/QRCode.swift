@@ -117,8 +117,9 @@ extension KitColor {
 struct QRMatrix: Hashable, Sendable {
   let version: Int
   let size: Int
-  private(set) var modules: [Bool]
-  private var isFunction: [Bool]
+  var modules: [Bool]
+  /// The patterns every code has (finders, timing, format…), which hold no data
+  private(set) var isFunction: [Bool]
 
   subscript(x: Int, y: Int) -> Bool { modules[y * size + x] }
 
@@ -171,7 +172,7 @@ struct QRMatrix: Hashable, Sendable {
     return matrix
   }
 
-  private init(version: Int) {
+  init(version: Int) {
     self.version = version
     size = version * 4 + 17
     modules = Array(repeating: false, count: size * size)
@@ -302,7 +303,7 @@ struct QRMatrix: Hashable, Sendable {
     if function { isFunction[y * size + x] = true }
   }
 
-  private mutating func drawFunctionPatterns(level: Int) {
+  mutating func drawFunctionPatterns(level: Int) {
     for i in 0..<size {
       set(6, i, i % 2 == 0)
       set(i, 6, i % 2 == 0)
@@ -384,7 +385,7 @@ struct QRMatrix: Hashable, Sendable {
     }
   }
 
-  private mutating func applyMask(_ mask: Int) {
+  mutating func applyMask(_ mask: Int) {
     for y in 0..<size {
       for x in 0..<size where !isFunction[y * size + x] {
         let invert: Bool =

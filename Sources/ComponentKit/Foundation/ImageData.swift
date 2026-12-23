@@ -3,6 +3,9 @@ import SwiftUI
 #if canImport(ImageIO)
   import ImageIO
 #endif
+#if os(Android)
+  import SwiftUIPortability
+#endif
 
 // MARK: - A picture from bytes
 
@@ -201,7 +204,14 @@ enum KitImages {
     init(_ image: Image) { self.image = image }
   }
 
-  private static let cache = NSCache<Key, Box>()
+  private static let cache: NSCache<Key, Box> = {
+    let cache = NSCache<Key, Box>()
+    // Apple's empties itself when memory is short; Foundation's elsewhere only by its limit.
+    #if !canImport(Darwin)
+      cache.countLimit = 200
+    #endif
+    return cache
+  }()
   /// Decodes under way, so rows showing the same bytes wait for one decode.
   private static var pending: [Key: Task<Image?, Never>] = [:]
 
@@ -257,14 +267,27 @@ enum KitImages {
       return CGImageSourceCreateThumbnailAtIndex(imageSource, 0, options as CFDictionary)
     }
   #else
-    /// v57/SwiftUI's backends (GdkPixbuf, WinUI, Android) decode on the main thread: only the read goes off it.
+    /// v57/SwiftUI's backends decode it: Android's off the main thread and at the size asked for.
     private static func decode(_ key: Key) async -> Image? {
       let data: Data?
       switch key.source {
       case .data(let bytes): data = bytes
       case .file(let url): data = await Task.detached(priority: .userInitiated) { try? Data(contentsOf: url) }.value
       }
-      return data.flatMap { Image(_platformData: $0) }
+      guard let data else { return nil }
+      return await Image._decoded(data, maxPixelSize: key.maxPixelSize)
+    }
+
+    /// A picture's pixels, cut to `maxPixel` on their long side (RGBA rows); nil where the platform can't say.
+    nonisolated static func pixels(_ data: Data, maxPixel: Int) -> (width: Int, height: Int, rgba: Data)? {
+      #if os(Android)
+        guard let answer = AndroidServices.call("pictures.pixels", [String(maxPixel)], bytes: data), let rgba = answer.bytes,
+          let width = Int(answer[0]), let height = Int(answer[1])
+        else { return nil }
+        return (width, height, rgba)
+      #else
+        return nil
+      #endif
     }
   #endif
 }
