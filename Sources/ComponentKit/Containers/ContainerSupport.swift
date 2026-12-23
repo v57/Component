@@ -340,15 +340,16 @@ extension View {
 
   /// `contScrollEdge` at both ends: each fades while content runs on past it.
   func contScrollEdges(top: Bool, bottom: Bool, length: CGFloat = 32) -> some View {
+    // Black, not the text color a shape takes by itself: that one lets some of the background through.
     mask {
       VStack(spacing: 0) {
-        Rectangle().opacity(top ? 0 : 1).frame(height: 6)
+        Rectangle().fill(.black).opacity(top ? 0 : 1).frame(height: 6)
         LinearGradient(colors: [top ? .clear : .black, .black], startPoint: .top, endPoint: .bottom)
           .frame(height: length - 6)
-        Rectangle()
+        Rectangle().fill(.black)
         LinearGradient(colors: [.black, bottom ? .clear : .black], startPoint: .top, endPoint: .bottom)
           .frame(height: length - 6)
-        Rectangle().opacity(bottom ? 0 : 1).frame(height: 6)
+        Rectangle().fill(.black).opacity(bottom ? 0 : 1).frame(height: 6)
       }
       .animation(.kitFast, value: top)
       .animation(.kitFast, value: bottom)

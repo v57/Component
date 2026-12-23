@@ -432,6 +432,11 @@ struct KitOverlayCardGround: View {
     SurfaceShape(surface: .floating, cornerRadius: KitMetrics.radiusOverlay)
       .overlay(shape.fill(.kitPanel))
       .overlay(shape.strokeBorder(.kitBorder, lineWidth: 0.5))
+      #if !canImport(Darwin)
+        // v57/SwiftUI's shapes let clicks through: one between the card's controls went on to the dim, which closed it.
+        .contentShape(shape)
+        .onTapGesture {}
+      #endif
   }
 }
 
@@ -582,8 +587,10 @@ private struct KitOverlayFocus: ViewModifier {
           UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         }
     #elseif os(Android)
+      // A drag in the sheet's body puts the keyboard away.
+      content.scrollDismissesKeyboard(.interactively)
       // The system's Back presses the first Cancel button (`.cancelAction`) it finds: the card's own, else this one.
-      content.overlay {
+      .overlay {
         if isTop {
           Button("", action: dismiss)
             .buttonStyle(.plain)
@@ -591,6 +598,10 @@ private struct KitOverlayFocus: ViewModifier {
             .frame(width: 0, height: 0)
             .accessibilityHidden(true)
         }
+      }
+      .onAppear {
+        // A passive overlay (never the top one) leaves the keyboard to the field behind.
+        if isTop { KitDevice.dismissKeyboard() }
       }
     #else
       content

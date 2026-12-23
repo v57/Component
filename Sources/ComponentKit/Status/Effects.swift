@@ -580,7 +580,7 @@ private struct Glow: View {
     HaloBand(cornerRadius: cornerRadius, outset: 3 + 6 * easeOut(t))
       .fill(Hue.accent.fill, style: FillStyle(eoFill: true))
       .blur(radius: 6)
-      .mask { HaloBand(cornerRadius: cornerRadius, outset: 40).fill(style: FillStyle(eoFill: true)) }
+      .mask { HaloBand(cornerRadius: cornerRadius, outset: 40).fill(.black, style: FillStyle(eoFill: true)) }
       .opacity(0.75 * strength)
   }
 }

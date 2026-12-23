@@ -899,8 +899,8 @@ private func notePlan(width: CGFloat) -> SheetFooterLayout.Plan {
   #expect(ContBarGround.isScrolledUnder(offsetY: -150, insetTop: 102) == false)
   // A scroll view that doesn't reach a bar (under a picker row, a horizontal strip) says nothing.
   #expect(ContBarGround.isScrolledUnder(offsetY: 80, insetTop: 0) == nil)
-  // iPhone only: the Mac and iPad keep their fade.
-  #expect(ContBarGround.isShown(idiom: .phone, isScrolledUnder: true))
+  // Never: iPhone has the system's soft edge, the Mac and iPad keep their fade.
+  #expect(!ContBarGround.isShown(idiom: .phone, isScrolledUnder: true))
   #expect(!ContBarGround.isShown(idiom: .phone, isScrolledUnder: false))
   #expect(!ContBarGround.isShown(idiom: .pad, isScrolledUnder: true))
   #expect(!ContBarGround.isShown(idiom: .mac, isScrolledUnder: true))

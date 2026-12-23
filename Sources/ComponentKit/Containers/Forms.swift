@@ -50,7 +50,7 @@ public struct FormCard<Content: View>: View {
         .mask {
           VStack(spacing: 0) {
             Color.clear.frame(height: 1)
-            Rectangle()
+            Rectangle().fill(.black)
           }
         }
         .kitSurface(.card, cornerRadius: ContMetrics.cardRadius(idiom))

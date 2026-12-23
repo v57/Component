@@ -243,16 +243,16 @@ public struct Avatar: View {
   @ViewBuilder
   private var presenceCutout: some View {
     if presenceDotHue != nil {
-      Rectangle()
+      Rectangle().fill(.black)
         .overlay(alignment: .bottomTrailing) {
-          Circle()
+          Circle().fill(.black)
             .frame(width: dotSize + 4, height: dotSize + 4)
             .offset(x: 3, y: 3)
             .blendMode(.destinationOut)
         }
         .compositingGroup()
     } else {
-      Rectangle()
+      Rectangle().fill(.black)
     }
   }
 

@@ -419,10 +419,13 @@ struct SheetTopFade: ViewModifier {
   func body(content: Content) -> some View {
     content.mask {
       VStack(spacing: 0) {
-        Rectangle().frame(height: header)
+        // The scroll view runs on under the header bar on Apple's platforms only; elsewhere it starts below it.
+        #if canImport(Darwin)
+          Rectangle().fill(.black).frame(height: header)
+        #endif
         LinearGradient(colors: [isActive ? .clear : .black, .black], startPoint: .top, endPoint: .bottom)
           .frame(height: length)
-        Rectangle()
+        Rectangle().fill(.black)
       }
       .animation(.kitFast, value: isActive)
       .ignoresSafeArea()

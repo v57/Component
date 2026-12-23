@@ -171,7 +171,7 @@ struct RingDrawing: View, Animatable {
         band(outset: 3 + wave * 2.5)
           .fill(hue.fill, style: FillStyle(eoFill: true))
           .blur(radius: 3)
-          .mask { band(outset: 24).fill(style: FillStyle(eoFill: true)) }
+          .mask { band(outset: 24).fill(.black, style: FillStyle(eoFill: true)) }
           .opacity((0.25 + wave * 0.55) * running)
         progressArc(ring)
       case .bloom:
