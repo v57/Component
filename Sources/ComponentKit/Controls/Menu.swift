@@ -1372,6 +1372,25 @@ enum KitContextPhase {
   case dragged
 }
 
+#if !canImport(AppKit) && (!canImport(UIKit) || os(tvOS))
+  /// A menu in the popover it opens in there. The model is the menu's for as long as it's open: made again with each
+  /// change of its rows, it no longer knew how to close, and a picked row left the menu open.
+  private struct PortableMenu<MenuContent: View>: View {
+    let close: () -> Void
+    let menu: () -> MenuContent
+    @State private var model = KitMenuModel()
+
+    var body: some View {
+      // A menu longer than the window scrolls.
+      ViewThatFits(in: .vertical) {
+        KitMenuCard(model: model) { menu() }
+        KitMenuCard(model: model, scrolls: true) { menu() }
+      }
+      .onAppear { model.dismiss = close }
+    }
+  }
+#endif
+
 struct KitMenuPresenter<MenuContent: View>: ViewModifier {
   /// The open state, when the caller holds it (otherwise the presenter does).
   var binding: Binding<Bool>?
@@ -1472,13 +1491,7 @@ struct KitMenuPresenter<MenuContent: View>: ViewModifier {
         isPresented: isPresented,
         attachmentAnchor: (point ?? clicked).map { .rect(.rect(CGRect(origin: $0, size: CGSize(width: 1, height: 1)))) } ?? .rect(.bounds)
       ) {
-        let model = KitMenuModel()
-        // A menu longer than the window scrolls.
-        ViewThatFits(in: .vertical) {
-          KitMenuCard(model: model) { menu() }
-          KitMenuCard(model: model, scrolls: true) { menu() }
-        }
-          .onAppear { model.dismiss = { isPresented.wrappedValue = false } }
+        PortableMenu(close: { isPresented.wrappedValue = false }, menu: menu)
           .environment(\.kitMenuUnfolds, true)
           // The menu's own card is the whole popover.
           .presentationBackground(.clear)
