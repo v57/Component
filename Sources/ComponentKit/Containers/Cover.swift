@@ -7,7 +7,8 @@ import SwiftUI
 extension View {
   /// Covers the whole window with `cover` while `isPresented`, above everything the window shows: on iPhone and iPad
   /// a window of its own above the scene's, so the window's sheets, full-screen covers, alerts and the kit's menus
-  /// stay under it; on the Mac the window's content with the kit's sheets. For an app lock, and for what the app
+  /// stay under it; on Android above everything the window presents, too; elsewhere the window's content with the
+  /// kit's sheets. For an app lock, and for what the app
   /// switcher's snapshot shows (present it while the scene isn't active).
   ///
   /// `cover` gets this view's environment, and takes the touches and the keys while it shows.
@@ -32,6 +33,8 @@ struct ContCover<Cover: View>: ViewModifier {
           .frame(width: 0, height: 0)
           .accessibilityHidden(true)
       }
+    #elseif os(Android)
+      content._windowCover(isPresented: isPresented) { cover }
     #else
       content.overlay {
         if isPresented { cover }
