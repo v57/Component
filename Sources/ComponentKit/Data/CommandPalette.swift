@@ -563,7 +563,10 @@ enum PaletteMatch {
   static func marked(_ title: String, query: String) -> AttributedString {
     var text = AttributedString(title)
     let needle = query.trimmingCharacters(in: .whitespaces)
-    guard !needle.isEmpty, let range = text.range(of: needle, options: .caseInsensitive) else { return text }
+    // Looked for in the string: off Apple platforms an attributed string's own search can't ignore case (Foundation
+    // stops the app).
+    guard !needle.isEmpty, let found = title.range(of: needle, options: .caseInsensitive), let range = Range(found, in: text)
+    else { return text }
     text[range].inlinePresentationIntent = .stronglyEmphasized
     return text
   }

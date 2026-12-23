@@ -152,6 +152,8 @@ import Testing
   #expect(strong.count == 1)
   #expect(String(marked[strong.first!.range].characters) == "Store")
   #expect(PaletteMatch.marked("Build", query: " ").runs.count == 1)
+  // Past ASCII, an attributed string's own search stops the app off Apple platforms.
+  #expect(PaletteMatch.marked("Review — ÉTÉ", query: "été").runs.count == 2)
 }
 
 // MARK: - Palette match offsets
