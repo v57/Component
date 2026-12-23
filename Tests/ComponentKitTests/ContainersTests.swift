@@ -403,6 +403,8 @@ private func landed(_ rows: [String], dragging: IndexSet, anchor: Int, target: I
   #expect(ContSplitVisibility.toggled(.detailOnly, threeColumns: true) == .all)
 }
 
+#if canImport(Darwin)
+// v57/SwiftUI's split shows the sidebar at `.automatic` whatever the orientation.
 @Test func sidebarCountsAsHiddenWhereTheSplitKeepsItOut() {
   let hidden = ContSplitVisibility.sidebarIsHidden
   #expect(hidden(.detailOnly, false, false, false))
@@ -415,12 +417,16 @@ private func landed(_ rows: [String], dragging: IndexSet, anchor: Int, target: I
   #expect(hidden(.automatic, true, true, false))
   #expect(!hidden(.automatic, true, false, false))
 }
+#endif
 
+#if canImport(Darwin)
+// As above: `.automatic` is `.all` there.
 @Test func automaticVisibilityIsToldApart() {
   #expect(ContSplitVisibility.isAutomatic(.automatic))
   #expect(!ContSplitVisibility.isAutomatic(.doubleColumn))
   #expect(!ContSplitVisibility.isAutomatic(.all))
 }
+#endif
 
 #if canImport(AppKit)
   import AppKit
@@ -585,6 +591,8 @@ private let tree = [
   #expect(!state.isOutside("tree") && state.list == nil)
 }
 
+#if canImport(AppKit)
+// Touch has no button to read: there the drag's end is the system's to tell (`ContPlatform.isPointerUp`).
 @MainActor @Test func reorderOutsideDragStaysUntilTheButtonIsUp() async {
   let state = ContReorderState()
   for (index, y) in [0.0, 22].enumerated() {
@@ -601,6 +609,7 @@ private let tree = [
   for _ in 0..<40 where state.list != nil { try? await Task.sleep(for: .milliseconds(50)) }
   #expect(state.target == nil && !state.isOutside("tree") && state.list == nil)
 }
+#endif
 
 @MainActor @Test func reorderPointerBetweenRowsStaysOnTheList() async {
   let state = ContReorderState()
@@ -788,7 +797,7 @@ private let tree = [
 
 /// A status (ideal 200 wide) and Test, Cancel, Connect (60, 80, 90), 44pt high; the status is 20pt a line and wraps
 /// to two lines under 150pt.
-private func footerPlan(width: CGFloat?, kinds: [SheetFooterLayout.Kind]? = nil) -> SheetFooterLayout.Plan {
+@MainActor private func footerPlan(width: CGFloat?, kinds: [SheetFooterLayout.Kind]? = nil) -> SheetFooterLayout.Plan {
   let kinds = kinds ?? [.status, .action, .action, .action]
   let widths: [CGFloat] = kinds.count == 4 ? [200, 60, 80, 90] : [200, 0, 60, 80, 90]
   let ideal = zip(kinds, widths).map { CGSize(width: $1, height: $0 == .status ? 20 : $0 == .spacer ? 0 : 44) }
@@ -797,7 +806,7 @@ private func footerPlan(width: CGFloat?, kinds: [SheetFooterLayout.Kind]? = nil)
   }
 }
 
-@Test func sheetFooterIsOneRowWhenEverythingFits() {
+@Test @MainActor func sheetFooterIsOneRowWhenEverythingFits() {
   // 200 + 6 + 60 + 6 + 80 + 6 + 90 = 448: the status takes the rest, the buttons keep their size and trail.
   let plan = footerPlan(width: 500)
   #expect(plan.size == CGSize(width: 500, height: 44))
@@ -806,7 +815,7 @@ private func footerPlan(width: CGFloat?, kinds: [SheetFooterLayout.Kind]? = nil)
   #expect(plan.frames[3].maxX == 500)
 }
 
-@Test func sheetFooterPutsTheStatusOnItsOwnRow() {
+@Test @MainActor func sheetFooterPutsTheStatusOnItsOwnRow() {
   // The buttons (242) fit, the status beside them doesn't: it spans the bar, the primary takes the rest of its row.
   let plan = footerPlan(width: 300)
   #expect(plan.frames[0] == CGRect(x: 0, y: 6, width: 300, height: 20))
@@ -816,7 +825,7 @@ private func footerPlan(width: CGFloat?, kinds: [SheetFooterLayout.Kind]? = nil)
   #expect(plan.size == CGSize(width: 300, height: 76))
 }
 
-@Test func sheetFooterStacksThePrimaryUnderTheOthers() {
+@Test @MainActor func sheetFooterStacksThePrimaryUnderTheOthers() {
   // 242 doesn't fit in 200; Test and Cancel (146) share a row, Connect spans the bar under them; the status wraps.
   let plan = footerPlan(width: 200)
   #expect(plan.frames[0].height == 20)
@@ -826,7 +835,7 @@ private func footerPlan(width: CGFloat?, kinds: [SheetFooterLayout.Kind]? = nil)
   #expect(plan.size.height == 126)
 }
 
-@Test func sheetFooterStacksEveryButtonWhenNoRowFits() {
+@Test @MainActor func sheetFooterStacksEveryButtonWhenNoRowFits() {
   let plan = footerPlan(width: 120)
   #expect(plan.frames[0].height == 40)
   #expect(plan.frames[1] == CGRect(x: 0, y: 52, width: 120, height: 44))
@@ -835,7 +844,7 @@ private func footerPlan(width: CGFloat?, kinds: [SheetFooterLayout.Kind]? = nil)
   #expect(plan.size == CGSize(width: 120, height: 196))
 }
 
-@Test func sheetFooterWithoutStatusHugsItsButtons() {
+@Test @MainActor func sheetFooterWithoutStatusHugsItsButtons() {
   let plan = footerPlan(width: 400, kinds: [.action, .action, .action, .action])
   // 200 + 60 + 80 + 90 + 18 = 448 > 400: Test, Cancel and the first share a row, the last spans under them.
   #expect(plan.frames[3] == CGRect(x: 0, y: 50, width: 400, height: 44))
@@ -844,7 +853,7 @@ private func footerPlan(width: CGFloat?, kinds: [SheetFooterLayout.Kind]? = nil)
   #expect(wide.frames[0].minX == 0)
 }
 
-@Test func sheetFooterSpacerTakesNoRoom() {
+@Test @MainActor func sheetFooterSpacerTakesNoRoom() {
   // An app's Spacer() between the status and the buttons: the status still fills the row.
   let plan = footerPlan(width: 500, kinds: [.status, .spacer, .action, .action, .action])
   #expect(plan.frames[0].width == 252)
@@ -862,7 +871,7 @@ private func notePlan(width: CGFloat) -> SheetFooterLayout.Plan {
   }
 }
 
-@Test func sheetFooterNoteBeforeTheSpacerLeads() {
+@Test @MainActor func sheetFooterNoteBeforeTheSpacerLeads() {
   #expect(SheetFooterLayout.resolved([.action, .spacer, .action]) == [.lead, .spacer, .action])
   #expect(SheetFooterLayout.resolved([.action, .action]) == [.action, .action])
   // One row while everything fits: the note keeps its width at the start, the buttons trail.

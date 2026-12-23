@@ -36,7 +36,12 @@ import Testing
   }
   let elapsed = clock.now - start
   print("lazy stack: \(elapsed), \(redraws) redraws")
-  #expect(elapsed < .seconds(1), "planning 5,000 rows took \(elapsed)")
+  #if os(Android)
+    let limit = Duration.seconds(20)  // A debug build on a tablet.
+  #else
+    let limit = Duration.seconds(1)
+  #endif
+  #expect(elapsed < limit, "planning 5,000 rows took \(elapsed)")
   #expect(redraws < 2 * ids.count, "\(redraws) placeholder redraws for \(ids.count) rows")
 }
 
