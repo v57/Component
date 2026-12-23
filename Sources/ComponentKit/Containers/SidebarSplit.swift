@@ -50,7 +50,7 @@ public struct KitSidebarSplit<Selection: Hashable, Sidebar: View, Detail: View, 
     Group {
       if idiom == .phone { stack } else { split }
     }
-    #if os(iOS)
+    #if os(iOS) || os(Android)
       // A drag in the list or a page brings the keyboard down with the finger.
       .scrollDismissesKeyboard(.interactively)
     #endif
@@ -75,9 +75,7 @@ public struct KitSidebarSplit<Selection: Hashable, Sidebar: View, Detail: View, 
     .onChange(of: path.count) { _, count in
       guard count == 0 else { return }
       selection = nil
-      #if os(iOS)
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-      #endif
+      KitDevice.dismissKeyboard()
     }
   }
 

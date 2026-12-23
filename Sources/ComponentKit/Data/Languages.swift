@@ -19,7 +19,7 @@ public struct KitLanguagesSettings: View {
 
   public var body: some View {
     FormCard(title: KitString("Language"), footer: languageFooter) {
-      #if os(Windows) || os(Linux)
+      #if os(Windows) || os(Linux) || os(Android)
         FormRow(
           title: KitString("\(KitLanguages.appName)'s language"), value: nil, help: nil, systemImage: "globe",
           hue: .accent, error: nil, stacked: { AppLanguagePicker() })
@@ -54,7 +54,7 @@ public struct KitLanguagesSettings: View {
   private var current: LanguagePacks.Language? { packs.languages.first { $0.isActive } }
 
   private var languageFooter: KitString {
-    #if os(Windows) || os(Linux)
+    #if os(Windows) || os(Linux) || os(Android)
       KitString("Applies the next time you open \(KitLanguages.appName).")
     #else
       KitString("\(KitLanguages.appName) follows the language set for it in the system's settings.")

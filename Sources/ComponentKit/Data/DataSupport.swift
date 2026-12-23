@@ -4,6 +4,8 @@ import SwiftUI
   import AppKit
 #elseif os(iOS)
   import UIKit
+#elseif os(Android)
+  import SwiftUIPortability
 #endif
 
 // Small pieces the Data components share: the NULL chip, the soft header button, flat rendering for snapshots,
@@ -204,6 +206,10 @@ private struct DataNavItem: ViewModifier {
 
 /// What the kit reads from the platform for the welcome and About: the app's icon, name and version.
 enum DataPlatform {
+  #if os(Android)
+    @MainActor private static var androidIcon: Image?
+  #endif
+
   @MainActor static var appIcon: Image? {
     #if os(macOS)
       Image(nsImage: NSApplication.shared.applicationIconImage)
@@ -212,6 +218,10 @@ enum DataPlatform {
       let primary = info?["CFBundlePrimaryIcon"] as? [String: Any]
       let name = (primary?["CFBundleIconFiles"] as? [String])?.last
       return name.flatMap { UIImage(named: $0) }.map { Image(uiImage: $0) }
+    #elseif os(Android)
+      if let androidIcon { return androidIcon }
+      androidIcon = AndroidServices.call("app.icon", ["512"])?.bytes.flatMap { Image(_platformData: $0) }
+      return androidIcon
     #else
       nil
     #endif

@@ -360,6 +360,8 @@ public struct KitGrid<Row: Identifiable, Footer: View>: View {
   @FocusState private var isFocused: Bool
   @FocusState private var isFieldFocused: Bool
   @Environment(\.kitIdiom) private var idiom
+  /// The cells follow the text size of a touch device, as the kit's other text does, as far as a row has room.
+  @ScaledMetric private var textScale: CGFloat = 1
   @Environment(\.kitWindowIsActive) private var isActive
 
   /// A grid of `rows`.
@@ -785,8 +787,9 @@ public struct KitGrid<Row: Identifiable, Footer: View>: View {
 
   private func cellFont(_ column: KitGridColumn<Row>) -> Font {
     let touch: CGFloat = idiom.size(0, touch: 4)
+    let scale = touch > 0 ? min(textScale, 1.2) : 1
     return column.isMono
-      ? .system(size: 12 + touch, design: .monospaced) : .system(size: 13 + touch)
+      ? .system(size: (12 + touch) * scale, design: .monospaced) : .system(size: (13 + touch) * scale)
   }
 
   // MARK: Focus, selection, editing

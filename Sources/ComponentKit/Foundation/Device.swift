@@ -7,6 +7,10 @@ import SwiftUI
   import GameController
 #endif
 
+#if os(Android)
+  import SwiftUIPortability
+#endif
+
 /// The kind of device the app runs on, for labels and symbols: "On My Mac", "On My iPad", "On This PC".
 ///
 /// ```swift
@@ -62,16 +66,62 @@ public enum KitDevice {
       true
     #elseif os(iOS) && canImport(GameController)
       GCKeyboard.coalesced != nil
+    #elseif os(Android)
+      AndroidServices.call("keyboard.isConnected")?[0] == "1"
     #else
       false
     #endif
   }
 
-  /// Puts the on-screen keyboard away (iPhone, iPad): after a Run whose results it would cover. Does nothing on
+  /// Puts the on-screen keyboard away (iPhone, iPad, Android): after a Run whose results it would cover. Does nothing on
   /// the desktop.
   @MainActor public static func dismissKeyboard() {
     #if canImport(UIKit) && !os(macOS) && !os(tvOS)
       UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    #elseif os(Android)
+      AndroidServices.call("keyboard.dismiss")
+    #endif
+  }
+}
+
+extension View {
+  /// Calls `action` when the on-screen keyboard comes up (`true`) and goes away (`false`), on iPhone, iPad and Android:
+  /// for a bar that shows only above it. Never on the desktop.
+  public func onKitKeyboardChange(perform action: @escaping @MainActor (_ isShown: Bool) -> Void) -> some View {
+    modifier(KeyboardChange(action: action))
+  }
+}
+
+private struct KeyboardChange: ViewModifier {
+  let action: @MainActor (Bool) -> Void
+  #if os(Android)
+    @State private var listener: Int32?
+  #endif
+
+  func body(content: Content) -> some View {
+    #if os(iOS)
+      content
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in action(true) }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in action(false) }
+    #elseif os(Android)
+      content
+        .onAppear {
+          guard listener == nil else { return }
+          let id = AndroidServices.listen { [action] message in
+            let isShown = message[0] == "1"
+            Task { @MainActor in action(isShown) }
+          }
+          listener = id
+          AndroidServices.call("keyboard.listen", [String(id)])
+        }
+        .onDisappear {
+          guard let id = listener else { return }
+          listener = nil
+          AndroidServices.call("keyboard.stopListening", [String(id)])
+          AndroidServices.stopListening(id)
+        }
+    #else
+      content
     #endif
   }
 }

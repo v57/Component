@@ -7,6 +7,8 @@ import UniformTypeIdentifiers
   import UIKit
 #elseif os(Windows)
   import WinSDK
+#elseif os(Android)
+  import SwiftUIPortability
 #endif
 
 /// Hands files and links to the system, without the platform's types: opens them in their default app and shows
@@ -225,7 +227,7 @@ extension KitDesktop {
       } else {
         run(#"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"#, ["-NoExit", "-Command", "Set-Location -LiteralPath '\(path)'"])
       }
-    #elseif !canImport(UIKit)
+    #elseif !canImport(UIKit) && !os(Android)
       run("/usr/bin/x-terminal-emulator", ["--working-directory=\(folder.path)"])
     #endif
   }
@@ -372,8 +374,8 @@ extension KitDesktop {
   }
 
   /// Calls `handler` each time the app becomes the active one (the user comes back to it: refresh what may have
-  /// changed meanwhile), until the returned observation is released. The Mac, iPhone and iPad say so; never called
-  /// where the system doesn't (Windows, Linux).
+  /// changed meanwhile), until the returned observation is released. The Mac, iPhone, iPad and Android say so; never
+  /// called where the system doesn't (Windows, Linux).
   ///
   /// ```swift
   /// @State private var activation: AnyObject?
@@ -384,6 +386,8 @@ extension KitDesktop {
       KitObservation(NSApplication.didBecomeActiveNotification, handler)
     #elseif canImport(UIKit)
       KitObservation(UIApplication.didBecomeActiveNotification, handler)
+    #elseif os(Android)
+      ActivationObservation(handler)
     #else
       nil
     #endif
@@ -434,6 +438,23 @@ extension KitDesktop {
     #endif
   }
 }
+
+#if os(Android)
+  /// Hears the app's activity come to the front, until it is released.
+  private final class ActivationObservation {
+    private let listener: Int32
+
+    @MainActor init(_ handler: @escaping @MainActor () -> Void) {
+      listener = AndroidServices.listen { _ in Task { @MainActor in handler() } }
+      AndroidServices.call("activity.resumed", [String(listener)])
+    }
+
+    deinit {
+      AndroidServices.call("activity.resumed.stop", [String(listener)])
+      AndroidServices.stopListening(listener)
+    }
+  }
+#endif
 
 #if canImport(AppKit) || canImport(UIKit)
   /// A notification observer that stops observing when released.

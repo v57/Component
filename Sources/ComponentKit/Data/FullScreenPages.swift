@@ -92,7 +92,7 @@ struct KitFullScreenPages: View {
         .bars(showsBars && pages.count > 1)
     }
     .environment(\.colorScheme, .dark)
-    #if os(iOS)
+    #if os(iOS) || os(Android)
       .statusBarHidden(true)
       .persistentSystemOverlays(.hidden)
     #endif

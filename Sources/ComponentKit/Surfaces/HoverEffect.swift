@@ -260,7 +260,7 @@ private struct KitHoverEffect<S: InsettableShape>: ViewModifier {
   }
 }
 
-/// Touch drags on iOS 18, the system's gaze highlight on visionOS. Not the pointer: on the Mac and iPad only a press
+/// Touch drags on iOS 18 and Android, the system's gaze highlight on visionOS. Not the pointer: on the Mac and iPad only a press
 /// lights the view.
 private struct HoverInput: ViewModifier {
   @Binding var touching: Bool
@@ -277,6 +277,16 @@ private struct HoverInput: ViewModifier {
       content.gesture(TouchTracking(began: touchBegan, moved: touchMoved, ended: touchEnded))
     } else {
       content
+    }
+    #elseif os(Android)
+    // SwiftUI hovers a view while a finger is on it there, without taking the touch from the button or scroll view.
+    content.onContinuousHover { phase in
+      switch phase {
+      case .active(let point):
+        if !touching { touchBegan() }
+        touchMoved(point)
+      case .ended: touchEnded()
+      }
     }
     #else
     content
