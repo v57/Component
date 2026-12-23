@@ -536,7 +536,7 @@ public struct KitOpenApp: Identifiable {
   }
 
   @MainActor static func terminal(at folder: URL, previewLabel: KitString?) -> KitOpenApp? {
-    #if os(iOS) || os(tvOS) || os(visionOS)
+    #if os(iOS) || os(tvOS) || os(visionOS) || os(Android)
       return nil
     #else
       #if os(macOS)

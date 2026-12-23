@@ -247,6 +247,8 @@ extension EnvironmentValues {
   @Entry var kitMenuModel: KitMenuModel? = nil
   /// The size of the menu's window (submenus open on the side that has room).
   @Entry var kitMenuBounds: CGSize? = nil
+  /// Submenus unfold in the menu: it can’t draw past its own card (a popover).
+  @Entry var kitMenuUnfolds: Bool = false
 }
 
 // MARK: - The card
@@ -284,6 +286,8 @@ final class KitMenuRowGeometry {
 struct KitMenuCard<Content: View>: View {
   let model: KitMenuModel
   var minWidth: CGFloat?
+  /// Its rows scroll in the height it is given (a popover's menu, which has no `kitMenuBounds`).
+  var scrolls = false
   @ViewBuilder var content: Content
   @Environment(\.kitIdiom) private var idiom
   @Environment(\.kitMenuBounds) private var bounds
@@ -309,9 +313,9 @@ struct KitMenuCard<Content: View>: View {
     // space, so the pointer and the keys find them where they scrolled to.
     let limit = bounds.map { $0.height - 2 * Self.margin } ?? .infinity
     Group {
-      if rowsSize.height > limit {
+      if scrolls || rowsSize.height > limit {
         ScrollView(.vertical) { rows }
-          .frame(width: rowsSize.width, height: limit)
+          .frame(width: rowsSize.width == 0 ? nil : rowsSize.width, height: scrolls ? nil : limit)
           .scrollIndicators(.automatic)
           .clipShape(RoundedRectangle(cornerRadius: metrics.cardRadius, style: .continuous))
       } else {
@@ -1016,6 +1020,9 @@ public struct KitSubmenu<Content: View>: View {
   /// The row's frame, in a box: kept out of state, it doesn't draw the row again on every frame of a scroll.
   @State private var rowGeometry = KitMenuRowGeometry()
   @State private var childSize: CGSize = .zero
+  /// Unfolded in its menu (`kitMenuUnfolds`).
+  @State private var isUnfolded = false
+  @Environment(\.kitMenuUnfolds) private var unfolds
 
   /// A submenu titled by a key (a literal), looked up in the app's strings; `value` is shown as it is.
   public init(
@@ -1045,9 +1052,22 @@ public struct KitSubmenu<Content: View>: View {
   public var body: some View {
     if model?.isFiltering == true {
       content.kitMenuRowsReset()
+    } else if unfolds {
+      unfolding
     } else {
       submenu
     }
+  }
+
+  /// In a menu that can't draw past its own card (a popover's): the row unfolds into its rows, under its title, which
+  /// folds them again.
+  @ViewBuilder
+  private var unfolding: some View {
+    KitMenuRow(isSubmenu: !isUnfolded, isHeader: isUnfolded, rowID: rowID, trigger: { isUnfolded.toggle() }) {
+      if let systemImage { Label(title, systemImage: systemImage) } else { Text(title) }
+    }
+    .kitMenuHint(value)
+    if isUnfolded { content.kitMenuRowsReset() }
   }
 
   private var submenu: some View {
@@ -1362,6 +1382,8 @@ struct KitMenuPresenter<MenuContent: View>: ViewModifier {
   var menu: () -> MenuContent
   @State private var ownIsOpen = false
   @State private var session = KitMenuSession()
+  /// Where the context menu was asked for, off Apple platforms.
+  @State private var clicked: CGPoint?
   /// The pointer is over a context menu's view (the Mac: its anchor takes the secondary clicks).
   @State private var isHovered = false
   @Environment(\.kitWindowIsActive) private var isWindowActive
@@ -1426,12 +1448,40 @@ struct KitMenuPresenter<MenuContent: View>: ViewModifier {
       .background { anchor().allowsHitTesting(false).accessibilityHidden(true) }
     #else
       Group {
-        if kind == .attached { content } else { content.onTapGesture { isPresented.wrappedValue = true } }
+        switch kind {
+        case .attached: content
+        case .trigger: content.onTapGesture { isPresented.wrappedValue = true }
+        case .context:
+          #if os(tvOS)
+            content
+          #else
+            // A secondary click, or a long press where there is only touch.
+            content
+              ._onSecondaryClick { location in
+                clicked = location
+                isPresented.wrappedValue = true
+              }
+              .accessibilityAction(named: Text("Show Menu")) {
+                clicked = nil
+                isPresented.wrappedValue = true
+              }
+          #endif
+        }
       }
-      .popover(isPresented: isPresented) {
+      .popover(
+        isPresented: isPresented,
+        attachmentAnchor: (point ?? clicked).map { .rect(.rect(CGRect(origin: $0, size: CGSize(width: 1, height: 1)))) } ?? .rect(.bounds)
+      ) {
         let model = KitMenuModel()
-        KitMenuCard(model: model) { menu() }
+        // A menu longer than the window scrolls.
+        ViewThatFits(in: .vertical) {
+          KitMenuCard(model: model) { menu() }
+          KitMenuCard(model: model, scrolls: true) { menu() }
+        }
           .onAppear { model.dismiss = { isPresented.wrappedValue = false } }
+          .environment(\.kitMenuUnfolds, true)
+          // The menu's own card is the whole popover.
+          .presentationBackground(.clear)
       }
     #endif
   }

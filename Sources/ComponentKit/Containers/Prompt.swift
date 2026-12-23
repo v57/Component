@@ -183,7 +183,7 @@ private struct ContPromptContent: ViewModifier {
     let styled = field
       .modifier(ContPromptMono(isOn: isMono))
       .autocorrectionDisabled(!plain)
-    #if os(iOS) || os(visionOS)
+    #if os(iOS) || os(visionOS) || os(Android)
       return styled
         .textContentType(textContentType)
         .keyboardType(keyboard)
@@ -193,7 +193,7 @@ private struct ContPromptContent: ViewModifier {
     #endif
   }
 
-  #if os(iOS) || os(visionOS)
+  #if os(iOS) || os(visionOS) || os(Android)
     private var textContentType: UITextContentType? {
       switch content {
       case .plain: nil
