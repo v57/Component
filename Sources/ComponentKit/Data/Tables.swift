@@ -664,6 +664,15 @@ public struct KitGrid<Row: Identifiable, Footer: View>: View {
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(selected ? .isSelected : [])
     .accessibilityValue(state.map { Text($0.title) } ?? Text(verbatim: ""))
+    // Off Apple platforms a screen reader doesn't tap: it does what the view says it can.
+    .accessibilityAction { focus(row, column: 0, extending: false) }
+    .modifier(AccessibleOpen(open: primaryAction == nil ? nil : { open(row) }))
+  }
+
+  /// What a double click does, for a screen reader.
+  private func open(_ row: Row) {
+    focus(row, column: 0, extending: false)
+    primaryAction?([row.id])
   }
 
   private func cell(
@@ -942,6 +951,19 @@ extension KitGrid where Footer == EmptyView {
       rows, columns: columns, selection: selection, sort: sort, rowState: rowState, children: children,
       expanded: expanded, rowHeight: rowHeight, primaryAction: primaryAction
     ) { EmptyView() }
+  }
+}
+
+/// What a double click does, by name for a screen reader.
+struct AccessibleOpen: ViewModifier {
+  let open: (() -> Void)?
+
+  func body(content: Content) -> some View {
+    if let open {
+      content.accessibilityAction(named: "Open", open)
+    } else {
+      content
+    }
   }
 }
 

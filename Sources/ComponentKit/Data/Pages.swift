@@ -168,6 +168,7 @@ public struct KitDocumentCard<Detail: View>: View {
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     .accessibilityAction { action() }
+    .modifier(AccessibleOpen(open: open))
   }
 }
 
