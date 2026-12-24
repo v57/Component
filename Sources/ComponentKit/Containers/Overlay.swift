@@ -436,6 +436,7 @@ struct KitOverlayCardGround: View {
         // v57/SwiftUI's shapes let clicks through: one between the card's controls went on to the dim, which closed it.
         .contentShape(shape)
         .onTapGesture {}
+        .accessibilityHidden(true)
       #endif
   }
 }
