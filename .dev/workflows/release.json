@@ -1,0 +1,49 @@
+{
+  "continueOnFailure" : false,
+  "id" : "release",
+  "name" : "Release",
+  "steps" : [
+    {
+      "id" : "build",
+      "kind" : "release",
+      "name" : "Build",
+      "parallel" : false,
+      "releaseStep" : "build",
+      "runner" : "mac"
+    },
+    {
+      "id" : "archive",
+      "kind" : "release",
+      "name" : "Archive",
+      "parallel" : false,
+      "releaseStep" : "archive",
+      "runner" : "mac"
+    },
+    {
+      "id" : "archive-ios",
+      "kind" : "release",
+      "name" : "Archive · iOS",
+      "parallel" : false,
+      "platform" : "ios",
+      "releaseStep" : "archive",
+      "runner" : "mac"
+    },
+    {
+      "id" : "bundle",
+      "kind" : "release",
+      "name" : "Result Archive",
+      "parallel" : false,
+      "releaseStep" : "bundle",
+      "runner" : "mac"
+    },
+    {
+      "id" : "github",
+      "kind" : "release",
+      "name" : "GitHub Release",
+      "parallel" : false,
+      "releaseStep" : "github",
+      "runner" : "mac"
+    }
+  ],
+  "trigger" : {}
+}
