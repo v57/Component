@@ -89,7 +89,7 @@ public struct Chip: View {
       }
     }
     .fixedSize(horizontal: false, vertical: true)
-    .opacity(isEnabled ? 1 : 0.45)
+    .opacity(isEnabled ? 1 : 0.58)
     .animation(.kit, value: hue)
     .accessibilityElement(children: .combine)
   }
@@ -251,7 +251,7 @@ public struct FilterToken: View {
     .padding(EdgeInsets(top: 0, leading: idiom.size(8, touch: 10), bottom: 0, trailing: 3))
     .frame(height: height)
     .background(BadgeTint(hue: hue), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-    .opacity(isEnabled ? 1 : 0.45)
+    .opacity(isEnabled ? 1 : 0.58)
     .accessibilityElement(children: .combine)
     .accessibilityAction(named: "Remove", onRemove)
   }

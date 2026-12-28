@@ -154,7 +154,7 @@ public struct KitSlider<V: BinaryFloatingPoint>: View where V.Stride: BinaryFloa
     }
     .frame(height: metrics.height)
     .frame(minWidth: 96)
-    .opacity(isEnabled ? 1 : 0.45)
+    .opacity(isEnabled ? 1 : 0.58)
     .focusable(isEnabled, interactions: .activate)
     .focused($isFocused)
     .focusEffectDisabled()

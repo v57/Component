@@ -139,7 +139,7 @@ public struct KitPicker<Value: Hashable>: View {
         }
       }
     }
-    .opacity(isEnabled ? 1 : 0.45)
+    .opacity(isEnabled ? 1 : 0.58)
     .focused($isFocused)
     .focusEffectDisabled()
     .ctlFieldRing(isFocused, cornerRadius: metrics.radius)
@@ -354,7 +354,7 @@ public struct KitMenuButton<Content: View>: View {
     .focusable(isEnabled, interactions: .activate)
     .focusEffectDisabled()
     .kitMenuTrigger(isPresented: $isOpen) { content }
-    .opacity(isEnabled ? 1 : 0.45)
+    .opacity(isEnabled ? 1 : 0.58)
     .accessibilityLabel(title)
   }
 }

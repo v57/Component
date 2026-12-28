@@ -9,7 +9,7 @@ struct ButtonsPage: View {
   var body: some View {
     CatalogPage(page: .buttons) {
       SpecimenSection(
-        "Kinds", note: "Drawn by the kit. Press them: pressing adds a 10% wash."
+        "Kinds", note: "Drawn by the kit. Press them: a press sinks a button by its size and it springs back."
       ) {
         Specimen(
           "Secondary, primary, plain, icon",

@@ -90,7 +90,7 @@ public struct KitStepper<V: Strideable>: View {
     .padding(2)
     .background { CtlTrack(cornerRadius: metrics.radius + 2) }
     .ctlFieldRing(focus != nil, cornerRadius: metrics.radius + 2)
-    .opacity(isEnabled ? 1 : 0.45)
+    .opacity(isEnabled ? 1 : 0.58)
     .fixedSize()
     .focusEffectDisabled()
     .onKeyPress(keys: [.upArrow, .rightArrow, .downArrow, .leftArrow]) { press in

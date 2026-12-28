@@ -63,7 +63,7 @@ struct CtlToggle: View {
     .buttonStyle(CtlPressStyle())
     .focused($isFocused)
     .focusEffectDisabled()
-    .opacity(isEnabled || kind == .chip ? 1 : 0.45)
+    .opacity(isEnabled || kind == .chip ? 1 : 0.58)
     .preference(key: CtlTrackFocusKey.self, value: isFocused && kind == .chip && inTrack)
     .accessibilityRepresentation {
       Toggle(isOn: configuration.$isOn) { configuration.label }
@@ -143,6 +143,7 @@ struct CtlSwitchTrack: View {
   let isFocused: Bool
   @Environment(\.kitIdiom) private var idiom
   @Environment(\.kitMoreContrast) private var moreContrast
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     let (width, height, inset): (CGFloat, CGFloat, CGFloat) =
@@ -158,16 +159,35 @@ struct CtlSwitchTrack: View {
       .overlay {
         if moreContrast { Capsule().strokeBorder(.kitBorder, lineWidth: 1) }
       }
-      .overlay(alignment: isOn ? .trailing : .leading) {
-        Circle()
-          .fill(KitColor.ctlKnob)
-          .overlay(Circle().strokeBorder(Color.black.opacity(0.08), lineWidth: 0.5))
-          .shadow(color: .black.opacity(0.2), radius: 1.5, y: 1)
-          .frame(width: knob, height: knob)
-          .padding(inset)
+      .overlay(alignment: .leading) {
+        CtlSwitchKnob(progress: isOn ? 1 : 0, size: knob, travel: width - height, stretches: !reduceMotion)
+          .padding(.leading, inset)
       }
       .frame(width: width, height: height)
       .ctlStandaloneRing(isFocused, cornerRadius: nil)
+  }
+}
+
+/// The knob, stretched along its way and round again where it lands.
+private struct CtlSwitchKnob: View, @preconcurrency Animatable {
+  var progress: Double
+  let size: CGFloat
+  let travel: CGFloat
+  let stretches: Bool
+
+  var animatableData: Double {
+    get { progress }
+    set { progress = newValue }
+  }
+
+  var body: some View {
+    let stretch = stretches ? size * 0.3 * sin(min(max(progress, 0), 1) * .pi) : 0
+    Capsule()
+      .fill(KitColor.ctlKnob)
+      .overlay(Capsule().strokeBorder(Color.black.opacity(0.08), lineWidth: 0.5))
+      .shadow(color: .black.opacity(0.2), radius: 1.5, y: 1)
+      .frame(width: size + stretch, height: size)
+      .padding(.leading, progress * (travel - stretch))
   }
 }
 
@@ -186,13 +206,13 @@ struct CtlCheckbox: View {
       if isMixed {
         shape.fill(Hue.accent.fill)
         Capsule().fill(KitColor.ctlKnob).frame(width: size * 0.55, height: max(1.5, size * 0.14))
-          .transition(.scale(scale: 0.5).combined(with: .opacity))
+          .transition(.ctlTick)
       } else if isOn {
         shape.fill(Hue.accent.fill)
         Image(systemName: "checkmark")
           .font(.system(size: size * 0.62, weight: .bold))
           .foregroundStyle(KitColor.ctlKnob)
-          .transition(.scale(scale: 0.5).combined(with: .opacity))
+          .transition(.ctlTick)
       } else {
         shape.fill(.kitField)
           .overlay(shape.strokeBorder(scheme == .dark ? KitColor.border : KitColor.separator, lineWidth: 0.5))
@@ -362,4 +382,13 @@ public struct ChipTrack<Content: View>: View {
   }
   .padding(20)
   .componentKit()
+}
+
+extension AnyTransition {
+  /// A checkbox's mark comes once its box has filled.
+  fileprivate static var ctlTick: AnyTransition {
+    .asymmetric(
+      insertion: .scale(scale: 0.5).combined(with: .opacity).animation(.kitSpring.delay(0.05 * KitLaunchOptions.slowMotion)),
+      removal: .opacity.animation(.linear(duration: 0.06).kitSlowed))
+  }
 }

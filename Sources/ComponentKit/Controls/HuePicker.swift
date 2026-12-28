@@ -36,7 +36,7 @@ public struct KitHuePicker: View {
       if allowsNone { swatch(nil) }
       ForEach(hues, id: \.self) { swatch($0) }
     }
-    .opacity(isEnabled ? 1 : 0.45)
+    .opacity(isEnabled ? 1 : 0.58)
   }
 
   private func swatch(_ hue: Hue?) -> some View {

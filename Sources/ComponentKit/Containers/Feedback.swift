@@ -238,6 +238,7 @@ extension View {
 
 private struct ContToastHost: ViewModifier {
   @State private var current: Toast?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var isHovered = false
 
   func body(content: Content) -> some View {
@@ -249,7 +250,11 @@ private struct ContToastHost: ViewModifier {
             .kitHover { isHovered = $0 }
             .padding(EdgeInsets(top: 0, leading: 16, bottom: 16, trailing: 16))
             .id(current.id)
-            .transition(.asymmetric(insertion: .offset(y: 12).combined(with: .opacity), removal: .opacity))
+            .transition(
+              reduceMotion
+                ? .opacity
+                : .asymmetric(
+                  insertion: .offset(y: 56).combined(with: .opacity), removal: .offset(y: 20).combined(with: .opacity)))
             .task(id: TimerKey(id: current.id, isHovered: isHovered)) {
               guard !isHovered else { return }
               await kitSleep(for: current.duration)
@@ -272,7 +277,7 @@ private struct ContToastHost: ViewModifier {
 
   private func dismiss(_ id: UUID) {
     guard current?.id == id else { return }
-    withKitAnimation { current = nil }
+    withAnimation(.smooth(duration: 0.19).kitSlowed) { current = nil }
   }
 }
 

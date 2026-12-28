@@ -149,7 +149,7 @@ public struct RefChip: View {
       if moreContrast { m.shape.strokeBorder(hue.fill.opacity(0.6), lineWidth: 1) }
     }
     .fixedSize(horizontal: false, vertical: true)
-    .opacity(isEnabled ? 1 : 0.45)
+    .opacity(isEnabled ? 1 : 0.58)
     .help(ref.detail.map { "\(ref.name) · \($0)" } ?? ref.name)
     .accessibilityElement()
     .accessibilityLabel([ref.accessibilityText, ref.detail].compactMap { $0 }.joined(separator: ", "))

@@ -57,7 +57,7 @@ public struct Count: View {
       .fixedSize()
       .contentTransition(value.map { .numericText(value: $0) } ?? .opacity)
       .animation(.kit, value: text)
-      .opacity(isEnabled ? 1 : 0.45)
+      .opacity(isEnabled ? 1 : 0.58)
   }
 }
 

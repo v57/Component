@@ -134,7 +134,7 @@ public struct RunBlock: View {
       }
     }
     .background {
-      if isSelected { SurfaceShape(surface: .raised, cornerRadius: KitMetrics.radius) }
+      if isSelected { ContPlateGround(cornerRadius: KitMetrics.radius, isEmphasized: true) }
     }
     .contentShape(Rectangle())
     .onTapGesture { withKitAnimation(.kitFast) { select?.select(id) } }

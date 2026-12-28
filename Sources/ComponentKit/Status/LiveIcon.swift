@@ -145,11 +145,11 @@ public struct LiveIcon<Content: View>: View {
       ZStack {
         switch status {
         case .done:
-          Image(systemName: "checkmark").fontWeight(.bold).transition(.scale.combined(with: .opacity))
+          Image(systemName: "checkmark").fontWeight(.bold).transition(.liveGlyph)
         case .failed:
-          Image(systemName: "exclamationmark").fontWeight(.bold).transition(.scale.combined(with: .opacity))
+          Image(systemName: "exclamationmark").fontWeight(.bold).transition(.liveGlyph)
         default:
-          content.transition(.opacity)
+          content.transition(.liveGlyph)
         }
       }
     }
@@ -186,5 +186,15 @@ extension LiveIcon where Content == Text {
   /// ```
   public init(letters: String, hue: Hue = .accent, status: WorkStatus, size: CGFloat = 24, shape: KitShape = .rounded) {
     self.init(hue: hue, status: status, size: size, shape: shape) { Tile<Text>.letters(letters, size: size) }
+  }
+}
+
+extension AnyTransition {
+  /// A live icon's glyph lands on the kit's spring once the one before it has gone.
+  fileprivate static var liveGlyph: AnyTransition {
+    .asymmetric(
+      insertion: .scale(scale: 0.7).animation(.kitSpring).combined(
+        with: .opacity.animation(.linear(duration: 0.05).delay(0.03).kitSlowed)),
+      removal: .opacity.animation(.linear(duration: 0.032).kitSlowed))
   }
 }

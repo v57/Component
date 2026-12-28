@@ -76,12 +76,12 @@ struct SurfaceShape: View {
       shape.fill(KitColor.card.overBarGround(barGround))
         .overlay {
           if dark {
-            TopHighlight(shape: shape, opacity: 0.08)
+            TopHighlight(shape: shape, opacity: 0.14)
           } else {
             shape.strokeBorder(Color.black.opacity(more ? 0.32 : 0.1), lineWidth: more ? 1 : 0.5)
           }
         }
-        .shadow(color: .black.opacity(dark ? 0 : 0.06), radius: 1.5, y: 1)
+        .shadow(color: .black.opacity(dark ? 0 : 0.07), radius: 2.5, y: 1.5)
     case .raised:
       shape.fill(.kitRaised)
         .overlay {
@@ -112,7 +112,7 @@ extension View {
   /// The floating surface's shadow (menus, popovers, overlay cards).
   func kitFloatShadow(_ scheme: ColorScheme) -> some View {
     let dark = scheme == .dark
-    return shadow(color: .black.opacity(dark ? 0.5 : 0.16), radius: dark ? 20 : 16, y: dark ? 16 : 12)
+    return shadow(color: .black.opacity(dark ? 0.55 : 0.24), radius: dark ? 24 : 19, y: dark ? 18 : 15)
   }
 }
 

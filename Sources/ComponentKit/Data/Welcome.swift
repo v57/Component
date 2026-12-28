@@ -646,7 +646,7 @@ public struct RecentItem: View {
     .frame(minHeight: 56)
     .background {
       if isSelected {
-        SurfaceShape(surface: .raised, cornerRadius: KitMetrics.radiusLarge)
+        ContPlateGround(cornerRadius: KitMetrics.radiusLarge, isEmphasized: true)
       }
     }
     .contentShape(Rectangle())

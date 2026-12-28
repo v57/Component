@@ -149,7 +149,7 @@ extension KitColor {
   static let hover = KitColor(.black(0.04), .white(0.05))
   static let press = KitColor(.black(0.1), .white(0.1))
   static let rowUnfocused = KitColor(.black(0.09), .white(0.14))
-  static let scrim = KitColor(.black(0.18), .black(0.4))
+  static let scrim = KitColor(RGBA(0x12142c, 0.17), .black(0.4))
   static let highlight = KitColor(.white(0), .white(0.08))
 
   // Pages (content, not chrome: paper stays light in dark, where the whole sheet is dimmed instead)

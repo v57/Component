@@ -100,11 +100,10 @@ struct CtlFieldRing: View {
   var hue: Hue
   var cornerRadius: CGFloat
   var fades = false
-  @Environment(\.kitMoreContrast) private var moreContrast
 
   var body: some View {
     RoundedRectangle(cornerRadius: cornerRadius + 1, style: .continuous)
-      .stroke(hue.soft(moreContrast ? 1 : 0.5), lineWidth: 2)
+      .stroke(hue.fill, lineWidth: 2)
       .padding(-1)
       .opacity(isOn ? 1 : 0)
       .allowsHitTesting(false)

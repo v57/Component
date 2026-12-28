@@ -293,7 +293,7 @@ struct CtlFieldModifier<Trailing: View>: ViewModifier {
     .ctlFieldRing(isFocused || status.isError, hue: status.isError ? .red : .accent, cornerRadius: radius)
     .contentShape(shape)
     .onTapGesture { isFocused = true }
-    .opacity(isEnabled ? 1 : 0.45)
+    .opacity(isEnabled ? 1 : 0.58)
     .animation(.kit, value: status)
   }
 

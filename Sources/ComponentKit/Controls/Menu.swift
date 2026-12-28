@@ -484,6 +484,7 @@ final class KitMenuModel {
   var fade: Double = 0
   /// The menu is on its way out (it strayed too far): it shrinks and fades away before its window goes.
   var isClosing = false
+  static let closing = Animation.timingCurve(0.4, 0, 1, 1, duration: 0.1).kitSlowed
   var openSubmenu: UUID?
   private(set) var rows: [UUID: Row] = [:]
   /// Where each row sits, apart from `rows` and unobserved: a menu shown in a page (not in its window) measures its
@@ -1047,6 +1048,7 @@ public struct KitSubmenu<Content: View>: View {
     self.content = content()
   }
 
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   private var isOpen: Bool { forced || model?.openSubmenu == rowID }
 
   public var body: some View {
@@ -1115,7 +1117,8 @@ public struct KitSubmenu<Content: View>: View {
     .onGeometryChange(for: CGSize.self) { $0.size } action: { childSize = $0 }
     .environment(\.kitMenuForcedHighlight, false)
     .kitMenuRowsReset()
-    .transition(.opacity)
+    // It unfolds from its row, as its menu does from what opened it.
+    .transition(reduceMotion ? .opacity : .scale(scale: 0.86, anchor: .topLeading).combined(with: .opacity))
     .onAppear {
       child.parent = model
       child.dismiss = { model?.dismiss() }
@@ -1737,7 +1740,7 @@ struct KitMenuOverlay<Content: View>: View {
     .onAppear {
       model.anchor = anchor
       isFocused = model.takesKeys
-      withAnimation(.smooth(duration: 0.18)) { shown = true }
+      withAnimation(.timingCurve(0.2, 0.9, 0.25, 1, duration: 0.18).kitSlowed) { shown = true }
       if model.isAtPoint {
         // Once the rows have registered and measured themselves.
         Task { @MainActor in
@@ -1762,19 +1765,30 @@ struct KitMenuOverlay<Content: View>: View {
         .accessibilityHidden(true)
       KitMenuCard(model: model, minWidth: matchesWidth ? anchor.width : nil) { content }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-        .scaleEffect(scale)
-        .opacity(model.isClosing ? 0 : (shown && size != nil ? 1 : 0) * (1 - 0.5 * model.fade))
+        .scaleEffect(scale, anchor: scaleAnchor(place))
+        // Opaque from its first frame: only its size says that it opens, and that it goes until the very end.
+        .animation(model.isClosing ? .linear(duration: 0.03).delay(0.07).kitSlowed : nil) { [isClosing = model.isClosing] in
+          $0.opacity(isClosing ? 0 : 1)
+        }
+        .opacity(size == nil || (reduceMotion && !shown) ? 0 : 1 - 0.5 * model.fade)
         .offset(x: place.origin.x, y: place.origin.y)
     }
     .coordinateSpace(name: KitMenuModel.space)
     .environment(\.kitMenuBounds, bounds)
   }
 
-  /// Opening grows it in from 96%; straying shrinks it toward 80%; closing takes it on down as it fades.
+  /// Opening grows it from 86%, out of what opened it; straying shrinks it toward 80%, and closing takes it there.
   private var scale: CGFloat {
     if reduceMotion { return 1 }
-    if model.isClosing { return 0.7 }
-    return (shown ? 1 : 0.96) * (1 - 0.2 * model.fade)
+    if model.isClosing { return 0.8 }
+    return (shown ? 1 : 0.86) * (1 - 0.2 * model.fade)
+  }
+
+  /// The point of the card nearest to what opened it.
+  private func scaleAnchor(_ place: (origin: CGPoint, above: Bool)) -> UnitPoint {
+    guard let size, size.width > 0 else { return .topLeading }
+    let x = (anchor.midX - place.origin.x) / size.width
+    return UnitPoint(x: min(max(x, 0), 1), y: place.above ? 1 : 0)
   }
 
   private func placement(in bounds: CGSize, safeArea: EdgeInsets) -> (origin: CGPoint, above: Bool) {
@@ -2002,10 +2016,18 @@ struct KitCarriedEnvironment {
       awayTimer = nil
       pointerWasNear = false
       restFrames = []
-      panel?.orderOut(nil)
+      if let panel { leave(panel) }
       panel = nil
       host = nil
       model = nil
+    }
+
+    /// The menu shrinks back to what opened it as its panel goes; it takes no clicks meanwhile.
+    private func leave(_ panel: NSPanel) {
+      guard let model, !model.isClosing, panel.isVisible else { return panel.orderOut(nil) }
+      panel.ignoresMouseEvents = true
+      withAnimation(KitMenuModel.closing) { model.isClosing = true }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.1 * KitLaunchOptions.slowMotion) { panel.orderOut(nil) }
     }
 
     private func dismiss() {
@@ -2484,11 +2506,14 @@ struct KitCarriedEnvironment {
     var isTracking: () -> Bool = { false }
     private(set) var model: KitMenuModel?
     private var window: UIWindow?
+    /// The scene's window, which the keys go back to.
+    private weak var source: UIWindow?
     private var host: UIHostingController<AnyView>?
     private var observers: [NSObjectProtocol] = []
 
     func show(from view: UIView, at point: CGPoint? = nil) {
       guard let scene = view.window?.windowScene else { return }
+      source = view.window
       let model = self.model ?? KitMenuModel()
       model.dismiss = { [weak self] in self?.dismiss() }
       model.isPressed = { [weak self] in self?.isTracking() == true }
@@ -2554,10 +2579,19 @@ struct KitCarriedEnvironment {
     func hide() {
       observers.forEach(NotificationCenter.default.removeObserver)
       observers = []
-      window?.isHidden = true
+      if let window { leave(window) }
       window = nil
       host = nil
       model = nil
+    }
+
+    /// The menu shrinks back to what opened it as its window goes, the keys back with the scene's own already.
+    private func leave(_ window: UIWindow) {
+      guard let model, !model.isClosing, !window.isKeyWindow || source != nil else { return window.isHidden = true }
+      window.isUserInteractionEnabled = false
+      if window.isKeyWindow { source?.makeKey() }
+      withAnimation(KitMenuModel.closing) { model.isClosing = true }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.1 * KitLaunchOptions.slowMotion) { window.isHidden = true }
     }
 
     private func dismiss() {

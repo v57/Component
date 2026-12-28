@@ -862,7 +862,7 @@ private struct ContSheetButton: View {
       .padding(.horizontal, SheetFooterButton.padding(idiom))
       .frame(maxWidth: fills ? .infinity : nil, minHeight: SheetFooterButton.height(idiom))
       .background { shape.fill(SheetFooterButton.fill(scheme)) }
-      .opacity(isEnabled ? 1 : 0.45)
+      .opacity(isEnabled ? 1 : 0.58)
       .contentShape(shape)
       .contPress(configuration.isPressed, shade: shape)
   }

@@ -66,7 +66,7 @@ public struct ChoiceCard<Content: View>: View {
     .focused($isFocused)
     .focusEffectDisabled()
     .ctlStandaloneRing(isFocused, cornerRadius: radius)
-    .opacity(isEnabled ? 1 : 0.45)
+    .opacity(isEnabled ? 1 : 0.58)
     .accessibilityAddTraits(isOn ? .isSelected : [])
   }
 
@@ -88,6 +88,7 @@ struct CtlChoiceCardBody<Content: View>: View {
   @Environment(\.ctlIsPressed) private var isPressed
   @Environment(\.isEnabled) private var isEnabled
   @Environment(\.kitChoiceCardStyle) private var style
+  @Environment(\.colorScheme) private var scheme
 
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -108,6 +109,7 @@ struct CtlChoiceCardBody<Content: View>: View {
       .background {
         if isOn {
           CtlRaisedCard(cornerRadius: radius, flat: isPressed)
+            .overlay { shape.fill(Hue.accent.soft(scheme == .dark ? 0.16 : 0.07)) }
         } else {
           shape.fill(.kitField)
           if isEnabled && isPressed { shape.fill(KitColor.ctlGhost) }

@@ -75,7 +75,7 @@ struct KitButton: View {
       .overlay {
         if isLit { shape.fill(Color.primary.opacity(0.04)) }
       }
-      .opacity(isEnabled || kind == .primary ? 1 : 0.45)
+      .opacity(isEnabled || kind == .primary ? 1 : 0.58)
       .contentShape(shape)
       #if os(tvOS)
       .overlay {

@@ -380,7 +380,7 @@ private struct SettingsSidebarRow: View {
       .frame(height: KitMetrics.row(idiom))
       .background {
         if isSelected {
-          SurfaceShape(surface: .raised, cornerRadius: KitMetrics.radius)
+          ContPlateGround(cornerRadius: KitMetrics.radius, isEmphasized: isActive)
         }
       }
       .contentShape(Rectangle())

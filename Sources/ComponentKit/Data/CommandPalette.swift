@@ -484,7 +484,7 @@ public struct PaletteItem: View {
           LiveIcon(systemImage: systemImage, hue: hue, status: status, size: 20)
         }
       }
-      .opacity(isEnabled ? 1 : 0.45)
+      .opacity(isEnabled ? 1 : 0.58)
       VStack(alignment: .leading, spacing: 1) {
         let shown = title.string
         Text(matches.map { PaletteMatch.marked(shown, offsets: $0) } ?? PaletteMatch.marked(shown, query: query))
@@ -527,7 +527,7 @@ public struct PaletteItem: View {
     .frame(minHeight: subtitle == nil ? (idiom.size(36, touch: 44)) : KitMetrics.twoLineRow(idiom))
     .background {
       if isSelected {
-        SurfaceShape(surface: .raised, cornerRadius: KitMetrics.radius)
+        ContPlateGround(cornerRadius: KitMetrics.radius, isEmphasized: true)
       } else if isHovered {
         RoundedRectangle(cornerRadius: KitMetrics.radius, style: .continuous).fill(.kitHover)
       }

@@ -1095,10 +1095,9 @@ private struct RowGround: View {
     let shape = DataRunShape(radius: KitMetrics.radiusSmall, squareTop: mergeTop, squareBottom: mergeBottom)
     if selected {
       // The 2pt gap between merged rows is filled from the upper row down.
-      shape.fill(.kitRaised)
+      shape.fill(active ? KitColor.selectionGround : KitColor.selectionIdle)
+        .overlay { if active { shape.fill(ContSelectionTint(amount: scheme == .dark ? 0.3 : 0.24)) } }
         .padding(.bottom, mergeBottom ? -2 : 0)
-        .shadow(color: .black.opacity(scheme == .dark || !active ? 0 : 0.1), radius: 1, y: 0.5)
-        .opacity(active ? 1 : 0.6)
     } else if let state, state != .edited {
       shape.fill(state.hue.soft(0.12))
     } else if striped {
