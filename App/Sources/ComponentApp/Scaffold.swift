@@ -111,7 +111,7 @@ struct CatalogPage<Content: View>: View {
     GeometryReader { proxy in
       scrollView(width: proxy.size.width)
     }
-    .background(.kitWindow)
+    .kitPageGround()
   }
 
   private func scrollView(width: CGFloat) -> some View {

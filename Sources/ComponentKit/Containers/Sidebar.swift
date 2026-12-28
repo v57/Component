@@ -1935,6 +1935,7 @@ public struct RowTile: View {
   @Environment(\.contRowState) private var row
   @Environment(\.kitIdiom) private var idiom
   @Environment(\.kitSectionStyle) private var style
+  @Environment(\.kitPageHue) private var page
   @Environment(\.kitRowDensity) private var density
 
   public init(systemImage: String, hue: Hue? = nil, status: WorkStatus = .idle) {
@@ -1957,7 +1958,7 @@ public struct RowTile: View {
     self.status = status
   }
 
-  private var tint: Hue { hue ?? (row.isEmphasized ? .accent : .gray) }
+  private var tint: Hue { hue ?? (row.isEmphasized ? page ?? .accent : .gray) }
   private var compact: Bool { (style == .plain || density == .compact) && !idiom.isTouch }
 
   @ViewBuilder

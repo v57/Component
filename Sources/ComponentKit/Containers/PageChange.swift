@@ -31,9 +31,27 @@ extension View {
   public func kitPageChange<ID: Hashable>(_ id: ID) -> some View {
     modifier(ContPageChange(id: AnyHashable(id)))
   }
+
+  /// The hue of the page that shows: its light lies behind the title (`kitPageChange` draws it), and the sidebar's
+  /// selection takes it. Put it round the split view. A red is failure's, so the selection falls back to the accent.
+  ///
+  /// ```swift
+  /// NavigationSplitView { … } detail: { … }.kitPageHue(page.hue)
+  /// ```
+  public func kitPageHue(_ hue: Hue?) -> some View {
+    environment(\.kitPageHue, hue)
+  }
+
+  /// The window's ground under a page, with the light of its hue (`kitPageHue`): for a page that draws its own ground,
+  /// in place of `.background(.kitWindow)`, which would cover the light.
+  public func kitPageGround() -> some View {
+    background { ContPageGround().ignoresSafeArea() }
+  }
 }
 
 extension EnvironmentValues {
+  /// The hue of the page that shows, for the views of its window (`kitPageHue`).
+  @Entry var kitPageHue: Hue? = nil
   /// The page the views are on, inside a `kitPageChange`; `nil` in a card (a card in a card goes with it).
   @Entry var contPage: ContPageInstance? = nil
 }
@@ -137,16 +155,8 @@ extension EnvironmentValues {
   /// The click that changed the page, in the pages' space; a page changed by the keyboard or code starts at its
   /// leading edge.
   private var clickedPoint: CGPoint {
-    let start = CGPoint(x: 0, y: frame.height * 0.2)
-    #if canImport(AppKit)
-      guard let event = NSApp.currentEvent, [.leftMouseUp, .leftMouseDown].contains(event.type),
-        let height = event.window?.contentView?.frame.height
-      else { return start }
-      let point = event.locationInWindow
-      return CGPoint(x: point.x - frame.minX, y: height - point.y - frame.minY)
-    #else
-      return start
-    #endif
+    guard let point = KitClick.point else { return CGPoint(x: 0, y: frame.height * 0.2) }
+    return CGPoint(x: point.x - frame.minX, y: point.y - frame.minY)
   }
 }
 
@@ -154,6 +164,8 @@ extension EnvironmentValues {
 @Observable @MainActor final class ContPageInstance {
   /// Built for a change and not shown yet: it is being measured.
   var isWaiting: Bool
+  /// Its light (`kitPageHue`).
+  var hue: Hue?
   var isLeaving = false
   /// On its own ground during a change: the other page would show through.
   var isOpaque = false
@@ -269,6 +281,7 @@ private struct ContPageFrame<Content: View>: View {
   let id: AnyHashable
   let content: Content
   @State private var page: ContPageInstance
+  @Environment(\.kitPageHue) private var hue
 
   init(board: ContPageBoard, id: AnyHashable, content: Content) {
     self.board = board
@@ -281,17 +294,65 @@ private struct ContPageFrame<Content: View>: View {
     let isLeaving = page.isLeaving
     content
       .environment(\.contPage, page)
+      // A page keeps its light while it leaves.
+      .environment(\.kitPageHue, page.isLeaving ? page.hue : hue)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background {
-        if page.isOpaque { Rectangle().fill(.kitWindow).ignoresSafeArea(edges: .vertical) }
+        ZStack {
+          if page.isOpaque { Rectangle().fill(.kitWindow) }
+          if let hue = page.hue { ContPageLight(hue: hue) }
+        }
+        .ignoresSafeArea(edges: .vertical)
       }
       .modifier(ContPageWave(progress: page.wave, origin: page.waveOrigin, isOn: page.isOpaque))
       .opacity(page.isWaiting ? 0 : 1)
       .zIndex(page.depth)
       .allowsHitTesting(!isLeaving)
       .accessibilityHidden(isLeaving)
+      .onChange(of: hue, initial: true) { if !page.isLeaving, page.hue != hue { page.hue = hue } }
       .onAppear { board.add(page, id: id) }
       .onDisappear { board.remove(page) }
+  }
+}
+
+private struct ContPageGround: View {
+  @Environment(\.kitPageHue) private var hue
+
+  var body: some View {
+    ZStack {
+      Rectangle().fill(.kitWindow)
+      if let hue { ContPageLight(hue: hue) }
+    }
+  }
+}
+
+/// The light behind a page's title, in the page's hue: a small one round its icon and a wide one along the top.
+private struct ContPageLight: View {
+  let hue: Hue
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.self) private var environment
+
+  var body: some View {
+    let dark = scheme == .dark
+    let color = hue.color(in: environment)
+    let (near, wide) = dark ? (0.22, 0.24) : (0.17, 0.19)
+    ZStack {
+      EllipticalGradient(
+        stops: [
+          .init(color: color.opacity(wide), location: 0), .init(color: color.opacity(wide * 0.46), location: 0.38),
+          .init(color: color.opacity(wide * 0.14), location: 0.72), .init(color: color.opacity(0), location: 1),
+        ], center: .center
+      )
+      .frame(width: 1520, height: 1120)
+      EllipticalGradient(colors: [color.opacity(near), color.opacity(0)], center: .center)
+        .frame(width: 420, height: 320)
+        .offset(y: 40)
+    }
+    // Its middle over the page's top edge, where the title starts.
+    .position(x: 28, y: 0)
+    .clipped()
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
   }
 }
 
@@ -305,10 +366,10 @@ struct ContPageWave: ViewModifier, @preconcurrency Animatable {
     set { progress = newValue }
   }
 
-  /// The first words are gone after 32 ms, the farthest start 84 ms later.
-  static let duration = 0.116
+  /// The first words are gone after 20 ms, the farthest start 50 ms later.
+  static let duration = 0.07
   static let animation = Animation.linear(duration: duration).kitSlowed
-  private static let edge = 0.032 / duration
+  private static let edge = 0.02 / duration
 
   func body(content: Content) -> some View {
     content.mask {

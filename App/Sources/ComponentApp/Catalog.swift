@@ -293,6 +293,7 @@ struct CatalogView: View {
       }
       .kitSidebarToggle(columnVisibility: $columns)
     }
+    .kitPageHue(model.page.area.hue)
     #if DEBUG && os(macOS)
       .modifier(DebugHook(model: model, search: $search, columns: $columns))
     #endif

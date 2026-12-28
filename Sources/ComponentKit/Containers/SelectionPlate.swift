@@ -2,8 +2,8 @@ import SwiftUI
 
 // The selection's plate. It belongs to the selected row, so it stays with it whatever the list does. A plate that comes
 // in starts where the last one was drawn, at the speed that one had: in one card it slides there at full colour, its
-// front edge ahead of its back edge; into another card it drains from the one and fills in the other, so nothing crosses
-// the gap and the title between them.
+// front edge ahead of its back edge; into another card it goes out in the one as it comes up in the other, whole in both
+// and each a step on its way to the other, so nothing crosses the gap and the title between them.
 
 extension Animation {
   /// A section opening or closing.
@@ -47,14 +47,15 @@ struct ContPlateFlight: Equatable {
   var topSpeed: CGFloat = 0
   var bottomSpeed: CGFloat = 0
   var isDown = true
-  /// Into another card: it fills from the edge it comes in over.
+  /// Into another card: it comes up in its place, a step short of it.
   var hops = false
   /// The longest it gets on the way.
   var limit: CGFloat = .infinity
 
   /// When every edge is at rest.
   static let duration = 0.36
-  static let hopDelay = 0.016
+  /// How far a plate steps as it comes into a card, or leaves one.
+  static let step: CGFloat = 3
 
   init() {}
 
@@ -62,7 +63,7 @@ struct ContPlateFlight: Equatable {
     isDown = frame.midY >= (trace.top + trace.bottom) / 2
     if trace.card != card {
       hops = true
-      if isDown { bottom = -frame.height } else { top = frame.height }
+      (top, bottom) = isDown ? (-Self.step, -Self.step) : (Self.step, Self.step)
       return
     }
     top = trace.top - frame.minY
@@ -77,7 +78,6 @@ struct ContPlateFlight: Equatable {
     guard time < Self.duration else { return (0, 0) }
     let front = hops ? (duration: 0.13, bounce: 0.0) : (duration: 0.18, bounce: 0.1)
     let back = hops ? front : (duration: 0.21, bounce: 0.0)
-    let time = hops ? max(0, time - Self.hopDelay) : time
     var top = Self.spring(isDown ? back : front, from: top, speed: topSpeed, at: time)
     var bottom = Self.spring(isDown ? front : back, from: bottom, speed: bottomSpeed, at: time)
     let extra = height + bottom - top - limit
@@ -86,6 +86,9 @@ struct ContPlateFlight: Equatable {
     }
     return (top, bottom)
   }
+
+  /// How much of it shows by then.
+  func opacity(at time: Double) -> Double { hops ? 1 - pow(1 - min(1, time / 0.08), 2) : 1 }
 
   /// SwiftUI's spring (`duration`, `bounce`) on its way to 0.
   private static func spring(
@@ -133,7 +136,8 @@ struct ContSelectionTint: ShapeStyle {
   let amount: Double
 
   func resolve(in environment: EnvironmentValues) -> Color {
-    let accent = Hue.accent.fill.rgba(in: environment)
+    let page = environment.kitPageHue.map { $0.fill.rgba(in: environment) }
+    let accent = page.flatMap { $0.isReddish ? nil : $0 } ?? Hue.accent.fill.rgba(in: environment)
     let tint = accent.isReddish ? Hue.blue.fill.rgba(in: environment) : accent
     return tint.opacity(amount).color
   }
@@ -176,7 +180,7 @@ struct ContSelectionPlate: View {
         removal: .modifier(
           active: ContPlateDrain(progress: 1, selection: selection), identity: ContPlateDrain(progress: 0, selection: selection)
         )
-        .animation(.timingCurve(0.3, 0, 0.8, 1, duration: 0.066).kitSlowed)))
+        .animation(.linear(duration: 0.07).kitSlowed)))
   }
 
   private func place(at frame: CGRect) {
@@ -215,7 +219,7 @@ private struct ContPlatePose: ViewModifier, @preconcurrency Animatable {
     content
       .frame(height: height)
       .offset(y: edges.top)
-      .opacity(height < 1 ? 0 : 1)
+      .opacity((1 - (drain?.progress ?? 0)) * flight.opacity(at: time))
   }
 
   /// Where the plate's edges are, from their places; and says so to the selection, for the next plate to start from.
@@ -223,7 +227,8 @@ private struct ContPlatePose: ViewModifier, @preconcurrency Animatable {
     var edges = flight.edges(at: time, height: frame.height)
     let height = max(0, frame.height + edges.bottom - edges.top)
     if let drain {
-      if drain.isDown { edges.top += height * drain.progress } else { edges.bottom -= height * drain.progress }
+      let step = ContPlateFlight.step * drain.progress * (drain.isDown ? 1 : -1)
+      edges = (edges.top + step, edges.bottom + step)
     } else {
       selection?.leaveTrace(
         card: card, frame: frame, top: frame.minY + edges.top, bottom: frame.minY + edges.top + height)
@@ -232,8 +237,8 @@ private struct ContPlatePose: ViewModifier, @preconcurrency Animatable {
   }
 }
 
-/// The plate of a row that isn't selected any more: gone at once when the new one took it along, or draining over the edge
-/// it leaves by, into another card.
+/// The plate of a row that isn't selected any more: gone at once when the new one took it along, or going out on its way
+/// into another card.
 private struct ContPlateDrain: ViewModifier, @preconcurrency Animatable {
   var progress: Double
   let selection: ContSidebarSelection?

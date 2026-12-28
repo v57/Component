@@ -32,13 +32,14 @@ struct SelectionPlateTests {
     #expect(abs(flight.edges(at: ContPlateFlight.duration - 0.001, height: 30).top) < 0.5)
   }
 
-  @Test("Into another card it fills from the edge it comes in over")
+  @Test("Into another card it comes up whole, a step short of its place")
   func hops() {
     let down = ContPlateFlight(from: trace(50, card: "b"), to: row, card: "a", now: now)
     #expect(down.hops && down.isDown)
-    #expect(down.edges(at: 0, height: 30) == (0, -30))
+    #expect(down.edges(at: 0, height: 30) == (-3, -3))
+    #expect(down.opacity(at: 0) == 0 && down.opacity(at: 0.08) == 1)
     let up = ContPlateFlight(from: trace(400, card: "b"), to: row, card: "a", now: now)
-    #expect(up.edges(at: 0, height: 30) == (30, 0))
+    #expect(up.edges(at: 0, height: 30) == (3, 3))
   }
 
   @Test("Turned round on its way it goes on at the speed it had")
