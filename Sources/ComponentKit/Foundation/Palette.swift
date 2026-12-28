@@ -121,18 +121,22 @@ extension Color.Resolved {
 extension KitColor {
   // Grounds (dark: "steps of light", darkest first)
   static let window = KitColor(RGBA(0xffffff), RGBA(0x1c1c1e))
-  static let sidebar = KitColor(RGBA(0xebebed), RGBA(0x161618))
-  static let panel = KitColor(RGBA(0xf6f6f7), RGBA(0x18181a))
-  static let card = KitColor(RGBA(0xffffff).opacity(0.7), RGBA(0x262628))
-  static let control = KitColor(RGBA(0xffffff), RGBA(0x262628))
-  static let raised = KitColor(RGBA(0xffffff), RGBA(0x3c3c3f))
-  static let elevated = KitColor(RGBA(0xffffff), RGBA(0x2e2e30))
+  static let sidebar = KitColor(RGBA(0xebebf0), RGBA(0x18181a))
+  static let panel = KitColor(RGBA(0xf1f1f4), RGBA(0x131315))
+  static let card = KitColor(RGBA(0xffffff), RGBA(0x2d2d31))
+  static let control = KitColor(RGBA(0xffffff), RGBA(0x3b3b3f))
+  static let raised = KitColor(RGBA(0xffffff), RGBA(0x3e3e42))
+  static let elevated = KitColor(RGBA(0xffffff), RGBA(0x323236))
+
+  /// The selection in a list that hasn't the keyboard, and what the accent tints in one that has.
+  static let selectionIdle = KitColor(RGBA(0xe8e8ed), RGBA(0x424244))
+  static let selectionGround = KitColor(RGBA(0xffffff), RGBA(0x2c2c2f))
 
   // Text
   static let label = KitColor.text(.black(0.85), .white(0.88))
-  static let secondary = KitColor.text(.black(0.55), .white(0.62), more: .black(0.7), .white(0.78))
+  static let secondary = KitColor.text(.black(0.6), .white(0.64), more: .black(0.7), .white(0.78))
   static let tertiary = KitColor.text(.black(0.3), .white(0.28), more: .black(0.5), .white(0.55))
-  static let quiet = KitColor.text(.black(0.5), .white(0.5), more: .black(0.7), .white(0.72))
+  static let quiet = KitColor.text(.black(0.56), .white(0.58), more: .black(0.7), .white(0.72))
   static let sectionHeader = KitColor.text(.black(0.5), .white(0.55), more: .black(0.7), .white(0.72))
   static let link = KitColor(RGBA(0x0068da), RGBA(0x419cff))
 
@@ -228,7 +232,7 @@ public enum Hue: String, CaseIterable, Hashable, Sendable {
     case .teal: RGBA(0x59adc4)
     case .indigo: RGBA(0x5856d6)
     case .purple: RGBA(0xaf52de)
-    case .pink: RGBA(0xff2d55)
+    case .pink: RGBA(0xc93bb4)
     case .brown: RGBA(0xa2845e)
     case .gray: RGBA(0x8e8e93)
     }
@@ -244,7 +248,7 @@ public enum Hue: String, CaseIterable, Hashable, Sendable {
     case .teal: RGBA(0x6ac4dc)
     case .indigo: RGBA(0x5e5ce6)
     case .purple: RGBA(0xbf5af2)
-    case .pink: RGBA(0xff375f)
+    case .pink: RGBA(0xdd63cc)
     case .brown: RGBA(0xac8e68)
     case .gray: RGBA(0x98989d)
     }
@@ -260,7 +264,7 @@ public enum Hue: String, CaseIterable, Hashable, Sendable {
     case .teal: RGBA(0x1d6f84)
     case .indigo: RGBA(0x3c3ab5)
     case .purple: RGBA(0x8a35b5)
-    case .pink: RGBA(0xc4123f)
+    case .pink: RGBA(0x9a1f88)
     case .brown: RGBA(0x7a5a2e)
     case .gray: RGBA(0x5f5f64)
     }
@@ -269,16 +273,16 @@ public enum Hue: String, CaseIterable, Hashable, Sendable {
   var darkText: RGBA {
     switch self {
     case .accent, .blue: RGBA(0x5eaaff)
-    case .green: RGBA(0x4cd964)
-    case .orange: RGBA(0xffb340)
-    case .red: RGBA(0xff6961)
+    case .green: RGBA(0x62e37a)
+    case .orange: RGBA(0xffc062)
+    case .red: RGBA(0xff8a83)
     case .yellow: RGBA(0xffd60a)
     case .teal: RGBA(0x7fd3ea)
     case .indigo: RGBA(0x9a98ff)
     case .purple: RGBA(0xd08bf5)
-    case .pink: RGBA(0xff8aa5)
+    case .pink: RGBA(0xf0a0e4)
     case .brown: RGBA(0xd2b48c)
-    case .gray: RGBA(0xa1a1a6)
+    case .gray: RGBA(0xb8b8bd)
     }
   }
 }
