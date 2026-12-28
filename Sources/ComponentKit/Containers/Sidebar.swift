@@ -1492,6 +1492,7 @@ public struct SidebarRow<Icon: View, Trailing: View>: View {
           disclosure.toggle()
         }
       })
+    .contTapPress(!isRenaming && (action != nil || (rowValue != nil && selection != nil)))
     // Alongside the single tap, so selecting doesn't wait for a second click.
     .simultaneousGesture(
       TapGesture(count: 2).onEnded {

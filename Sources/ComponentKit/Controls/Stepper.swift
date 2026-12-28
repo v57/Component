@@ -191,12 +191,9 @@ struct CtlStepperButtonLabel: View {
       .foregroundStyle(!isEnabled ? .kitTertiary : isPressed || isFocused ? .kitLabel : .kitSecondary)
       .frame(width: metrics.buttonWidth, height: metrics.button)
       .background {
-        if isEnabled && isPressed {
-          shape.fill(.kitPress)
-        } else if isEnabled && isFocused {
-          shape.fill(KitColor.ctlGhost)
-        }
+        if isEnabled && isFocused, !isPressed { shape.fill(KitColor.ctlGhost) }
       }
+      .contPress(isEnabled && isPressed, shade: shape)
   }
 }
 

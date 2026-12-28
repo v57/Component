@@ -61,9 +61,9 @@ private struct DataSoftButton: View {
           shape.fill(.kitField)
         }
       }
-      .overlay { shape.fill(Color.primary.opacity(configuration.isPressed ? 0.1 : 0)) }
       .opacity(isEnabled ? 1 : 0.45)
       .contentShape(shape)
+      .contPress(configuration.isPressed, shade: shape)
   }
 }
 

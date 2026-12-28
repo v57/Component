@@ -114,7 +114,7 @@ struct CtlChoiceCardBody<Content: View>: View {
         }
       }
       .ctlFieldRing(isOn, cornerRadius: radius, fades: true)
-      .scaleEffect(isPressed && isEnabled ? 0.98 : 1)
+      .contPress(isPressed && isEnabled)
       .animation(.kitFast, value: isPressed)
   }
 }

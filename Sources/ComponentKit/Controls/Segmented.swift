@@ -298,7 +298,7 @@ struct CtlSegmentLabel<Value: Hashable>: View {
     .scaleEffect(isFocused && isEnabled ? (isPressed ? 1.07 : 1.14) : 1)
     .zIndex(isFocused ? 1 : 0)
     #else
-    .scaleEffect(isPressed && isEnabled ? 0.98 : 1)
+    .contPress(isPressed && isEnabled)
     #endif
     .contentShape(Rectangle())
     .help(iconOnly ? segment.label : .empty)

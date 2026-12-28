@@ -310,8 +310,7 @@ struct MoreRefsStyle: ButtonStyle {
           if isOpen {
             SurfaceShape(surface: .raised, cornerRadius: touch ? 6 : KitMetrics.radiusXS)
           } else {
-            let extra = configuration.isPressed ? 0.14 : 0
-            shape.fill(BadgeTint(hue: .gray, light: 0.16 + extra, dark: 0.22 + extra))
+            shape.fill(BadgeTint(hue: .gray, light: 0.16, dark: 0.22))
           }
         }
         .overlay {
@@ -319,6 +318,7 @@ struct MoreRefsStyle: ButtonStyle {
         }
         .contentShape(shape)
         .fixedSize()
+        .contPress(configuration.isPressed, shade: shape)
         .animation(.kitFast, value: isOpen)
     }
   }

@@ -439,11 +439,9 @@ private struct ContBarButton: View {
       .foregroundStyle(foreground)
       .padding(.horizontal, labeled ? (idiom.size(8, touch: 12)) : 4)
       .frame(minWidth: size.width, minHeight: size.height)
-      .background {
-        shape.fill(configuration.isPressed ? AnyShapeStyle(.kitPress) : AnyShapeStyle(Color.clear))
-      }
       .contentShape(shape)
       .opacity(isEnabled ? 1 : 0.4)
+      .contPress(configuration.isPressed, shade: shape)
   }
 
   private var foreground: AnyShapeStyle {
@@ -518,10 +516,9 @@ private struct ContToolButton: View {
       .padding(.horizontal, iconOnly ? 0 : (idiom.size(8, touch: 10)))
       .frame(minWidth: iconOnly ? ContMetrics.toolIconWidth(idiom) : height, minHeight: height)
       .background {
-        if isOn || configuration.isPressed {
-          shape.fill(.kitFill)
-        }
+        if isOn { shape.fill(.kitFill) }
       }
+      .contPress(configuration.isPressed, shade: shape)
       .contPagePart(.tool) { EmptyView() }
       .contentShape(shape)
   }

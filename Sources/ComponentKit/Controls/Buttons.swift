@@ -73,7 +73,7 @@ struct KitButton: View {
       .frame(maxWidth: fillsFooter && kind != .icon ? .infinity : nil)
       .background { background(shape) }
       .overlay {
-        shape.fill(Color.primary.opacity(configuration.isPressed ? 0.1 : isLit ? 0.04 : 0))
+        if isLit { shape.fill(Color.primary.opacity(0.04)) }
       }
       .opacity(isEnabled || kind == .primary ? 1 : 0.45)
       .contentShape(shape)
@@ -83,8 +83,9 @@ struct KitButton: View {
         if isFocused && kind == .primary && isEnabled { shape.fill(Color.white.opacity(0.2)).allowsHitTesting(false) }
       }
       .kitFocusedButton(in: shape, isPressed: configuration.isPressed)
-      #endif
       .animation(.kitFast, value: configuration.isPressed)
+      #endif
+      .contPress(configuration.isPressed, shade: shape)
   }
 
   private var height: CGFloat {
@@ -281,15 +282,12 @@ struct KitRoundButton: View {
           SurfaceShape(surface: .card, cornerRadius: size / 2)
         }
       }
-      .overlay {
-        Circle().fill(Color.primary.opacity(configuration.isPressed ? 0.1 : 0))
-      }
       .contentShape(Circle())
-      .scaleEffect(configuration.isPressed ? 0.97 : 1)
       #if os(tvOS)
       .kitFocusedButton(in: Circle(), isPressed: configuration.isPressed)
-      #endif
       .animation(.kitFast, value: configuration.isPressed)
+      #endif
+      .contPress(configuration.isPressed, shade: Circle())
   }
 
   private var foreground: AnyShapeStyle {

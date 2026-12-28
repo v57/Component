@@ -142,6 +142,7 @@ private struct ContGroupRowButton: View {
           Rectangle().fill(.kitPress)
         }
       }
+      .contPress(isEnabled && configuration.isPressed, isLine: true)
   }
 }
 
@@ -191,5 +192,6 @@ private struct KitRowButton: View {
         }
       }
       .opacity(isEnabled ? 1 : 0.5)
+      .contPress(isEnabled && configuration.isPressed, isLine: true)
   }
 }

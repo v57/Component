@@ -242,7 +242,7 @@ struct CtlChip<Label: View>: View {
     }
     // A chip on its own is a field, so it keeps the field ring; on a track the track wears it.
     .ctlFieldRing(isFocused && !inTrack, cornerRadius: radius)
-    .scaleEffect(isPressed && isEnabled ? 0.98 : 1)
+    .contPress(isPressed && isEnabled)
     .animation(.kitFast, value: isLit)
   }
 
