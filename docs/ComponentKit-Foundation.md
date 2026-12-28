@@ -106,6 +106,8 @@ families (AppKit's font manager on the Mac, fontconfig on Linux), for an editor'
 | `Animation.kit` | The one animation for selection, pages, icons and text (smooth, 0.25 s). |
 | `.kitFast`, `.kitSlow`, `.kitSpring` | Press and hover (0.15 s); windows, sheets and the sidebar (0.35 s); things that land with a bounce. |
 | `AnyTransition.page`, `.detail`, `.row` | Screens and panels, a detail pane replacing another, a row arriving or leaving. |
+| `kitPageChange(_:)` | Changes pages: cards and toolbar buttons slide to their places on the next page, a card that goes is closed by the one below it, the text swaps from the click outward. Turning back halfway goes back from there. |
+| `kitPageHue(_:)`, `kitPageGround()` | The hue of the page that shows: a light behind its title, and the sidebar's selection. A page that draws its own ground uses `kitPageGround()` instead of `.background(.kitWindow)`. |
 | `withKitAnimation(_:_:)` | `withAnimation` with the kit's animation. |
 | `kitAnimation(_:_:)` | Animates changes of a value with the kit's animation. |
 | `kitAppearDelay(_:)` | Shows a view only after it has been on screen for a moment: a loading state that a quick load never shows. |
@@ -113,8 +115,11 @@ families (AppKit's font manager on the Mac, fontconfig on Linux), for an editor'
 ```swift
 withKitAnimation { showsDetail.toggle() }
 DetailPane().transition(.detail)
+NavigationSplitView { Places() } detail: { PageView(page).kitPageChange(page) }.kitPageHue(page.hue)
 EmptyState(systemImage: "doc.text", status: .working).kitAppearDelay()
 ```
+
+`-KitSlowMotion 10` slows every movement of a Debug or Release app ten times, to look at it.
 
 The root modifier stills animations in an inactive window and shortens them under Reduce Motion, so components just
 animate.

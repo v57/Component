@@ -71,7 +71,7 @@ LiveIcon(systemImage: "sparkles", status: .working).kitWorkIndicator(.pulse)
 
 An effect is a short event on a view: it worked, it failed, something arrived. The app says when; the kit draws it.
 An effect draws in an overlay, so the layout never moves. Quick repeats restart it, nothing plays in a window that
-isn't focused, and Reduce Motion keeps only the colour.
+isn't focused, and Reduce Motion keeps only the colour or a still edge.
 
 ```swift
 Button("Push") { push() }.effect(.success, on: pushedCount)
@@ -86,18 +86,20 @@ Button("Publish") { publish() }.effect(.burst, on: publishedCount)
 | `status(_:cornerRadius:)` | Plays `.success` or `.failure` when a `WorkStatus` finishes. |
 | `KitEffect` | The effects, below. |
 
-`KitEffect` comes in four groups:
+`KitEffect` says one of eight things; where a meaning has several forms, the first is the one to use:
 
-- **Feedback**: `.success` (a green wash and a small pop), `.failure` (a red wash and a shake), `.pop` (a quick
-  scale), `.wash` (an accent wash that fades), `.pulse` (a ring that grows and fades).
-- **Flourishes**, pieces that leave the view or land on it: `.burst` (confetti), `.fountain(_:_:)` (a symbol sprays
-  up and falls back), `.float(_:_:)` (a symbol rises and fades), `.send(_:_:)` (a symbol flies off up and to the
-  right), `.receive(_:_:)` (a symbol drops in and sinks), `.poof` (gray puffs), `.sparkle` (small stars),
-  `.stamp(_:_:)` (a seal on the top-trailing corner).
-- **Light** on or around the view's edge: `.shimmer` (a band of light sweeps across), `.glow` (a soft halo),
-  `.ripple` (three rings), `.trace` (a light runs once around the edge).
-- **Moves**, the view itself: `.wiggle` (not now), `.bounce` (here it is), `.jelly` (snapped in), `.heartbeat` (still
-  alive), `.nudge` (this way).
+- **It worked**: `.success` (a green wash and a ring), `.stamp(_:_:)` (approved by a person: a seal on the
+  top-trailing corner), `.trace` (all of it is done: a line closes round the edge).
+- **It didn't**: `.failure` (a shake and a red edge that stays until it has been read), `.wiggle` (not possible now: a
+  gray edge).
+- **Look here**: `.pulse` (four corners close in and hold it), `.nudge` (it goes on that way).
+- **It is here**: `.wash` (a light crosses it), `.pop` (it changed in place), `.sparkle` (it was made for you).
+- **It came in**: `.receive(_:_:)` (from another device), `.float(_:_:)` (one more was counted: "+1" rises, or as many
+  as the number it plays on grew by; or a symbol).
+- **It left**: `.send(_:_:)` (to another device), `.poof` (for good).
+- **Celebrate**: `.burst` (confetti), `.fountain(_:_:)` (symbols spray up).
+
+`.shimmer` and `.ripple` play `.wash`, `.glow` and `.heartbeat` play `.pulse`, `.bounce` and `.jelly` play `.pop`.
 
 ## Status lines and pills
 
