@@ -72,6 +72,11 @@ extension EnvironmentValues {
   var frame = CGRect.zero
 
   /// Called as the host updates, before the new page is built: whether a page made now arrives in a change.
+  /// When the view came on screen; `nil` while it isn't.
+  var appeared: ContinuousClock.Instant?
+  /// Whether it is on screen and has stopped arriving: a stack shows a page it pushes before its change comes.
+  var isShown: Bool { appeared.map { .now - $0 > .seconds(0.4) } ?? false }
+
   func turn(to id: AnyHashable, animated: Bool) {
     guard let current else {
       self.current = id
@@ -246,18 +251,22 @@ struct ContPageChange: ViewModifier {
   static let life = 0.3
 
   func body(content: Content) -> some View {
-    let moves = isActive && !reduceMotion
+    // A page changed while it isn't on screen is just there: an iPhone's stack pushes it with a movement of its own.
+    let shows = isActive && board.isShown
+    let moves = shows && !reduceMotion
     let _ = board.turn(to: id, animated: moves)
     ZStack {
       ContPageFrame(board: board, id: id, content: content)
         .id(id)
         .transition(
-          moves ? .contStays : .opacity)
+          moves ? .contStays : shows ? .opacity : .identity)
     }
     .coordinateSpace(.named(board.space))
     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [board] in board.frame = $0 }
-    .animation(isActive ? .linear(duration: (moves ? Self.life : 0.12) * KitLaunchOptions.slowMotion) : nil, value: id)
+    .animation(shows ? .linear(duration: (moves ? Self.life : 0.12) * KitLaunchOptions.slowMotion) : nil, value: id)
     .onChange(of: id) { board.start() }
+    .onAppear { if board.appeared == nil { board.appeared = .now } }
+    .onDisappear { board.appeared = nil }
   }
 }
 
@@ -336,22 +345,25 @@ private struct ContPageLight: View {
     let dark = scheme == .dark
     let color = hue.color(in: environment)
     let (near, wide) = dark ? (0.22, 0.24) : (0.17, 0.19)
-    ZStack {
-      EllipticalGradient(
-        gradient: Gradient(stops: [
-          Gradient.Stop(color: color.opacity(wide), location: 0),
-          Gradient.Stop(color: color.opacity(wide * 0.46), location: 0.38),
-          Gradient.Stop(color: color.opacity(wide * 0.14), location: 0.72),
-          Gradient.Stop(color: color.opacity(0), location: 1),
-        ]), center: .center
-      )
-      .frame(width: 1520, height: 1120)
-      EllipticalGradient(colors: [color.opacity(near), color.opacity(0)], center: .center)
-        .frame(width: 420, height: 320)
-        .offset(y: 40)
+    GeometryReader { proxy in
+      let size = min(1520, proxy.size.width * 2)
+      ZStack {
+        EllipticalGradient(
+          gradient: Gradient(stops: [
+            Gradient.Stop(color: color.opacity(wide), location: 0),
+            Gradient.Stop(color: color.opacity(wide * 0.46), location: 0.38),
+            Gradient.Stop(color: color.opacity(wide * 0.14), location: 0.72),
+            Gradient.Stop(color: color.opacity(0), location: 1),
+          ]), center: .center
+        )
+        .frame(width: size, height: size * 0.74)
+        EllipticalGradient(colors: [color.opacity(near), color.opacity(0)], center: .center)
+          .frame(width: min(420, size * 0.4), height: min(320, size * 0.3))
+          .offset(y: 40)
+      }
+      // Its middle over the page's top edge, where the title starts.
+      .position(x: 28, y: 0)
     }
-    // Its middle over the page's top edge, where the title starts.
-    .position(x: 28, y: 0)
     .clipped()
     .allowsHitTesting(false)
     .accessibilityHidden(true)
