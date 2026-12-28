@@ -97,6 +97,8 @@ extension Page {
 /// an inactive window).
 @MainActor @Observable
 final class CatalogModel {
+  /// The sidebar's closed sections.
+  var closed: Set<Area> = []
   var page: Page = .buttons
   var appearance: Appearance = .system
   var accent: Accent = .blue

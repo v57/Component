@@ -220,6 +220,7 @@ private struct ContLazyItem: View {
     .alignmentGuide(.leading) { _ in 0 }
     .alignmentGuide(HorizontalAlignment.center) { $0.width / 2 }
     .alignmentGuide(.trailing) { $0.width }
+    .zIndex(flag.depth.isLow ? -1 : 0)
   }
 }
 
@@ -260,10 +261,19 @@ final class ContLazyFlag: ObservableObject {
     willSet { if newValue != height { objectWillChange.send() } }
   }
 
+  let depth = ContLazyDepth()
+
   init(height: CGFloat) { self.height = height }
 
   /// Draws the item again (its state unchanged): for a change SwiftUI dropped.
   func redraw() { objectWillChange.send() }
+}
+
+/// Whether an item lies under the ones around it: the selected row, whose plate passes behind the others' titles. Set
+/// while views update, where SwiftUI drops what an `ObservableObject` publishes.
+@MainActor @Observable
+final class ContLazyDepth {
+  var isLow = false
 }
 
 /// The scroll view's visible bounds in the stack's space; `nil` outside a scroll view.
@@ -398,6 +408,11 @@ final class ContLazyModel {
 
   /// The item's slot, made with its flag the first time the stack draws it.
   func flag(_ id: AnyHashable) -> ContLazyFlag { slot(id).flag }
+
+  /// Puts an item under the ones around it, or back.
+  func lower(_ id: AnyHashable?, _ isLow: Bool) {
+    if let id, let depth = byID[id]?.flag.depth, depth.isLow != isLow { depth.isLow = isLow }
+  }
 
   private func slot(_ id: AnyHashable) -> ContLazySlot {
     if let slot = byID[id] { return slot }

@@ -4,7 +4,7 @@
   import SwiftUI
 
   /// Drives the catalog without a click, for films of its motion: `perf.sh post dev.v57.component.debug "<command>"`
-  /// with `page <id>`, `sidebar show|hide`, `search <text>` or `demo <name>` (a specimen's own step).
+  /// with `page <id>`, `sidebar show|hide`, `fold <area>`, `search <text>` or `demo <name>` (a specimen's own step).
   struct DebugHook: ViewModifier {
     static let name = Notification.Name("dev.v57.component.debug")
     private static var slowMotion: Double { max(1, UserDefaults.standard.double(forKey: "KitSlowMotion")) }
@@ -24,6 +24,7 @@
       switch parts.first {
       case "page": if let page = Page(rawValue: value) { model.page = page }
       case "sidebar": withAnimation(.smooth(duration: 0.27).speed(1 / Self.slowMotion)) { columns = value == "hide" ? .detailOnly : .all }
+      case "fold": if let area = Area(rawValue: value) { model.closed.formSymmetricDifference([area]) }
       case "search": withKitAnimation { search = value }
       case "demo": model.demo = (value, (model.demo?.step ?? 0) + 1)
       default: break

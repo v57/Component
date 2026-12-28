@@ -62,6 +62,8 @@ public struct KitSection<Icon: View, Meta: View, Content: View, Accessory: View>
   @Environment(\.kitSectionStyle) private var style
   @Environment(\.kitIdiom) private var idiom
   @Environment(\.contInList) private var inList
+  @Environment(\.contSidebarSelection) private var selection
+  @Environment(\.kitWindowIsActive) private var isActive
   /// The sticky item this section is in, as its title last saw it (`.kitSticky`).
   @State private var sticky = ContStickyBox()
 
@@ -80,6 +82,8 @@ public struct KitSection<Icon: View, Meta: View, Content: View, Accessory: View>
   }
 
   private var expanded: Bool { ownExpanded }
+  private var cardID: AnyHashable { ObjectIdentifier(sticky) }
+  private var holdsSelection: Bool { !expanded && idiom != .phone && selection?.isHeld(in: cardID) == true }
 
   /// Sets a small view right after the section's title: a chip ("Production"), a dot, a count.
   ///
@@ -181,7 +185,7 @@ public struct KitSection<Icon: View, Meta: View, Content: View, Accessory: View>
       withKitAnimation { scroll.action(context.id) }
       return
     }
-    withKitAnimation { ownExpanded.toggle() }
+    withKitAnimation(.kitFold) { ownExpanded.toggle() }
     isExpanded?.wrappedValue = ownExpanded
   }
 
@@ -199,7 +203,7 @@ public struct KitSection<Icon: View, Meta: View, Content: View, Accessory: View>
     }
     // The app opened or closed it (or its stored state arrived): follow, animated.
     .onChange(of: isExpanded?.wrappedValue) { _, open in
-      if let open, open != ownExpanded { withKitAnimation { ownExpanded = open } }
+      if let open, open != ownExpanded { withKitAnimation(.kitFold) { ownExpanded = open } }
     }
   }
 
@@ -224,7 +228,6 @@ public struct KitSection<Icon: View, Meta: View, Content: View, Accessory: View>
         .modifier(SectionHeaderAccessibility(title: title, expanded: expanded, toggle: toggle))
         .padding(.bottom, count > 0 ? 4 : 0)
         .modifier(CardSliceModifier(slice: KitCardSlice(0, of: count + 1), cornerRadius: radius, bleed: 1))
-        .kitHover { isHovered = $0 }
         .padding(EdgeInsets(top: gap, leading: 0, bottom: count > 0 ? 0 : gap, trailing: 0))
       if showsEmpty, let emptyView {
         emptyView
@@ -260,6 +263,19 @@ public struct KitSection<Icon: View, Meta: View, Content: View, Accessory: View>
             leading: KitMetrics.cardPadding,
             bottom: expanded ? 0 : KitMetrics.cardPadding,
             trailing: KitMetrics.cardPadding))
+        // Closed over the selected row, the header carries the selection: from when the closing edge has covered the row.
+        .background {
+          if holdsSelection {
+            ContPlateGround(
+              cornerRadius: ContMetrics.rowRadius(idiom), isEmphasized: selection?.isFocused == true && isActive
+            )
+            .padding(3)
+            .transition(
+              .asymmetric(
+                insertion: .opacity.animation(.linear(duration: 0.09).delay(0.08).kitSlowed),
+                removal: .opacity.animation(.linear(duration: 0.06).kitSlowed)))
+          }
+        }
         .contentShape(Rectangle())
         .modifier(SectionHeaderMenu(menu: headerMenu))
         .modifier(SectionHeaderHelp(help: headerHelp))
@@ -280,14 +296,15 @@ public struct KitSection<Icon: View, Meta: View, Content: View, Accessory: View>
                 leading: KitMetrics.cardPadding,
                 bottom: KitMetrics.cardPadding,
                 trailing: KitMetrics.cardPadding))
-            .transition(.opacity)
+            .transition(.contStays)
         }
       }
+      .modifier(ContFoldEdge(progress: expanded ? 1 : 0))
       .clipped()
     }
+    .environment(\.contCardID, cardID)
     // Stuck whole (`.kitSticky`), the card floats: opaque, with the float shadow.
     .contPagePart(.card, name: { [title] in .title(title) }) { ContStickyCardGround(cornerRadius: radius) }
-    .kitHover { isHovered = $0 }
   }
 
   /// Its line in the sidebar's bottom dock (`.kitSticky(bottom:)`), with its rows as small buttons or without.
@@ -312,10 +329,10 @@ public struct KitSection<Icon: View, Meta: View, Content: View, Accessory: View>
 
   private var cardAccessory: some View {
     HStack(spacing: 2) {
-      if isHovered || !expanded || idiom.isTouch {
+      if !expanded || idiom.isTouch {
         Image(systemName: "chevron.down")
           .font(.system(size: idiom.size(10, touch: 12), weight: .semibold))
-          .foregroundStyle(.kitTertiary)
+          .foregroundStyle(holdsSelection ? AnyShapeStyle(Hue.accent.text) : AnyShapeStyle(.kitTertiary))
           .rotationEffect(.degrees(expanded ? 0 : -90))
           .frame(width: idiom.size(16, touch: 24))
           .transition(.opacity)
@@ -323,7 +340,6 @@ public struct KitSection<Icon: View, Meta: View, Content: View, Accessory: View>
       }
       accessory
     }
-    .animation(.kitFast, value: isHovered)
   }
 
   // MARK: Plain
@@ -366,7 +382,7 @@ public struct KitSection<Icon: View, Meta: View, Content: View, Accessory: View>
           KitLazyStack(alignment: .leading, spacing: 0, empty: emptyView) { content }
             .padding(.top, 1)
             .environment(\.contStickyContext, nil)
-            .transition(.opacity)
+            .transition(.contStays)
         }
       }
       .clipped()
@@ -776,6 +792,27 @@ extension KitSection where Icon == SizedLiveIcon, Accessory == EmptyView {
 }
 
 // MARK: - Reveal
+
+/// The rows go soft at the card's lower edge as it passes over them, opening or closing; nothing is drawn at rest.
+private struct ContFoldEdge: ViewModifier, @preconcurrency Animatable {
+  var progress: Double
+  var animatableData: Double {
+    get { progress }
+    set { progress = newValue }
+  }
+
+  func body(content: Content) -> some View {
+    content.overlay(alignment: .bottom) {
+      if progress > 0.001, progress < 0.999 {
+        Rectangle()
+          .fill(ContGroundFade(ground: .kitCard, edge: .bottom))
+          .frame(height: 26)
+          .opacity(min(1, 8 * progress * (1 - progress)))
+        .allowsHitTesting(false)
+      }
+    }
+  }
+}
 
 /// A slot as tall as its content times `progress`, the content pinned to the top and revealed downward, so opening
 /// or closing a section slides the views below instead of jumping (from Shell's `SidebarRowLine`). The cache keeps

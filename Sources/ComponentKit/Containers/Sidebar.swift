@@ -26,10 +26,13 @@ import SwiftUI
     var isFocused = false
     /// One selection card glides between rows; several stay where they are.
     var glides = true
+    /// The card the selected row is in (or was, before its section closed).
+    var holder: AnyHashable?
   }
 
   var select: @MainActor (AnyHashable) -> Void = { _ in }
   var namespace: Namespace.ID?
+  private var heldValue: AnyHashable?
   /// The container's double-click (and Return) action on a row's value.
   var primaryAction: (@MainActor (AnyHashable) -> Void)?
   /// A click with modifiers on a row (or ⇧ with an arrow key), in a container that selects several.
@@ -57,7 +60,26 @@ import SwiftUI
   /// The sidebar holds keyboard focus (or is on a touch idiom, where there is no other focus).
   var isFocused: Bool { shared.isFocused }
 
-  var glideNamespace: Namespace.ID? { shared.glides ? namespace : nil }
+  var glides: Bool { shared.glides }
+
+  /// Where the plate was last drawn (`ContSelectionPlate`), and how the last one came.
+  var trace: ContPlateTrace?
+  var lastFlight: ContPlateFlight?
+
+  func leaveTrace(card: AnyHashable?, frame: CGRect, top: CGFloat, bottom: CGFloat) {
+    let start = trace?.card == card ? trace : nil
+    var next = (start ?? ContPlateTrace(card: card, top: top, bottom: bottom, leading: frame.minX, trailing: frame.maxX))
+      .moved(top: top, bottom: bottom, at: .now)
+    (next.leading, next.trailing) = (frame.minX, frame.maxX)
+    trace = next
+  }
+
+  /// Whether the selected row is in `card`: a closed section that holds it says so on its header.
+  func isHeld(in card: AnyHashable) -> Bool { shared.holder == card }
+
+  func hold(in card: AnyHashable?) {
+    if shared.holder != card { shared.holder = card }
+  }
 
   /// Whether `row` is selected; a view that asks redraws when that row's state changes, and only then.
   func contains(_ row: AnyHashable?) -> Bool {
@@ -103,6 +125,11 @@ import SwiftUI
 
   /// Moves the rows to the configured selection and focus: only rows whose state changed redraw.
   func sync() {
+    if heldValue != value {
+      heldValue = value
+      // Until the new row says where it is.
+      hold(in: nil)
+    }
     for (row, entry) in rows {
       let selected = isSelectedNow(row)
       if entry.isSelected != selected { entry.isSelected = selected }
@@ -729,7 +756,7 @@ public struct KitSidebar<Content: View, BottomBar: View>: View {
     if let columnVisibility {
       let threeColumns = threeColumns
       return {
-        withAnimation(.kitSlow) {
+        withAnimation(.kitSidebar) {
           columnVisibility.wrappedValue = ContSplitVisibility.toggled(
             columnVisibility.wrappedValue, threeColumns: threeColumns)
         }
@@ -892,7 +919,7 @@ enum ContSplitVisibility {
   /// doesn't come back through the binding, so the window's split view shows it then.
   @MainActor
   static func showSidebar(_ columnVisibility: Binding<NavigationSplitViewVisibility>, in window: ContWindowRef? = nil) {
-    withAnimation(.kitSlow) { columnVisibility.wrappedValue = .all }
+    withAnimation(.kitSidebar) { columnVisibility.wrappedValue = .all }
     guard ContPlatform.canToggleSidebar else { return }
     Task { @MainActor in
       // SwiftUI starts expanding it within a turn of the run loop.
@@ -1343,7 +1370,8 @@ public struct SidebarRow<Icon: View, Trailing: View>: View {
       if isCopy {
         copyBody
       } else {
-        rowBody
+        // Inside the row's container: around it, the lazy stack item the environment names is the section's.
+        rowBody.modifier(ContRowDepth(isSelected: selection?.contains(rowValue) == true && idiom != .phone))
       }
     }
   }
@@ -1404,6 +1432,8 @@ public struct SidebarRow<Icon: View, Trailing: View>: View {
               // As the selection glides, the old and new rows' titles cross-fade between weights: interpolated, they
               // were drawn on the CPU every frame of the glide (a dropped frame or two after each selection).
               .contentTransition(.opacity)
+              // As the plate covers the row or leaves it, not for the length of its way.
+              .animation(.linear(duration: 0.06).delay(isSelected ? 0.04 : 0.02).kitSlowed, value: isSelected)
             if let accessoryView {
               accessoryView
                 .kitFont(.caption)
@@ -1499,21 +1529,7 @@ public struct SidebarRow<Icon: View, Trailing: View>: View {
         SurfaceShape(surface: .raised, cornerRadius: radius).opacity(isActive ? 1 : 0.6)
       }
       if isSelected {
-        // Where the selected row is, so revealing it can tell whether it's in view already. Here, on the selected
-        // row only and outside the gliding card (whose frame moves with the glide).
-        if let rowValue, let selection {
-          Color.clear.onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView) } action: { frame in
-            selection.shownRow = (rowValue, frame)
-          }
-        }
-        Group {
-          if isEmphasized {
-            SurfaceShape(surface: .raised, cornerRadius: radius)
-          } else {
-            shape.fill(KitColor.raised).opacity(0.6)
-          }
-        }
-        .modifier(ContSelectionGlide(namespace: selection?.glideNamespace))
+        ContSelectionPlate(selection: selection, value: rowValue, cornerRadius: radius, isEmphasized: isEmphasized)
       }
     }
   }
@@ -1591,19 +1607,6 @@ private struct ContRowSelectionMenu: ViewModifier {
 extension Set where Element == AnyHashable {
   /// The selection as the type a container's rows use.
   func contValues<Value: Hashable>() -> Set<Value> { Set<Value>(compactMap { $0.base as? Value }) }
-}
-
-/// Ties the selection card to the sidebar's namespace, so the one card moves between rows instead of blinking.
-private struct ContSelectionGlide: ViewModifier {
-  let namespace: Namespace.ID?
-
-  func body(content: Content) -> some View {
-    if let namespace {
-      content.matchedGeometryEffect(id: "kit.sidebar.selection", in: namespace)
-    } else {
-      content
-    }
-  }
 }
 
 extension SidebarRow where Icon == RowTile {
@@ -1988,7 +1991,8 @@ public struct RowTile: View {
           shape.fill(tint.fill)
             .overlay { shape.fill(LinearGradient(colors: [.white.opacity(0.2), .clear], startPoint: .top, endPoint: .bottom)) }
         }
-        .animation(.kit, value: row.isEmphasized)
+        // As the plate covers it, not at the click.
+        .animation(.linear(duration: 0.06).delay(row.isEmphasized ? 0.04 : 0.02).kitSlowed, value: row.isEmphasized)
         .accessibilityHidden(true)
     }
   }

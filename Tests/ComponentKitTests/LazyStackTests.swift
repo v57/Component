@@ -56,7 +56,8 @@ import Testing
   model.countChangeIsAnimated = true
   model.countChanged(205)
   #expect(model.isLong == false)
-  await kitSleep(for: .milliseconds(600))
+  // Waited for: a timer in a quiet process comes late.
+  for _ in 0..<60 where model.isLong != true { await kitSleep(for: .milliseconds(50)) }
   #expect(model.isLong == true)
   // Closing it again keeps the lazy stack.
   model.countChanged(190)

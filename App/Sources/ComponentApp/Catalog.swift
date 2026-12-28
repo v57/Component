@@ -345,7 +345,10 @@ struct CatalogSidebar: View {
           KitSection(
             area.title, meta: String(localized: "\(pages.count) pages"),
             systemImage: area.systemImage,
-            hue: area.hue
+            hue: area.hue,
+            isExpanded: Binding { !model.closed.contains(area) } set: {
+              if $0 { model.closed.remove(area) } else { model.closed.insert(area) }
+            }
           ) {
             ForEach(pages) { page in
               SidebarRow(value: page, page.title, systemImage: page.systemImage)
