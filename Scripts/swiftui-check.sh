@@ -30,7 +30,11 @@ rm -rf "${pkg:?}/src/Component" && mkdir -p $pkg/src/Component
 for f in $component/App/Sources/ComponentApp/*; do ln -sfn $f $pkg/src/Component/${f:t}; done
 grep -vx 'import ComponentApp' $component/App/Sources/Component/ComponentMain.swift > $pkg/src/Component/ComponentMain.swift
 ln -sfn $port/Tests $pkg/Tests
-sed "s|path: \"../..\"|path: \"$swiftui\"|" $port/Package.swift > $pkg/Package.swift
+# The kit's own dependency on ../Platform (PlatformLanguages), which the port's manifest leaves out.
+platform=$HOME/Developer/v57/Platform
+sed -e "s|path: \"../..\")\]|path: \"$swiftui\"), .package(path: \"$platform\")]|" \
+  -e '/name: "ComponentKit", dependencies/s|\[|[.product(name: "PlatformLanguages", package: "Platform"), |' \
+  $port/Package.swift > $pkg/Package.swift
 [[ -f $port/Package.resolved ]] && cp $port/Package.resolved $pkg/
 cache=$HOME/Developer/Builds/size/.swiftpm-${${component:h}//\//-}
 if [[ -f $cache && -d $(<$cache) ]]; then scratch=$(<$cache)

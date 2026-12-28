@@ -263,7 +263,7 @@ struct ContPageChange: ViewModifier {
 
 extension AnyTransition {
   /// A removed view stays as it is for the length of the animation: what is around it (or in it) does the moving.
-  static var contStays: AnyTransition { .modifier(active: ContStays(progress: 0), identity: ContStays(progress: 1)) }
+  @MainActor static var contStays: AnyTransition { .modifier(active: ContStays(progress: 0), identity: ContStays(progress: 1)) }
 }
 
 private struct ContStays: ViewModifier, @preconcurrency Animatable {
@@ -338,10 +338,12 @@ private struct ContPageLight: View {
     let (near, wide) = dark ? (0.22, 0.24) : (0.17, 0.19)
     ZStack {
       EllipticalGradient(
-        stops: [
-          .init(color: color.opacity(wide), location: 0), .init(color: color.opacity(wide * 0.46), location: 0.38),
-          .init(color: color.opacity(wide * 0.14), location: 0.72), .init(color: color.opacity(0), location: 1),
-        ], center: .center
+        gradient: Gradient(stops: [
+          Gradient.Stop(color: color.opacity(wide), location: 0),
+          Gradient.Stop(color: color.opacity(wide * 0.46), location: 0.38),
+          Gradient.Stop(color: color.opacity(wide * 0.14), location: 0.72),
+          Gradient.Stop(color: color.opacity(0), location: 1),
+        ]), center: .center
       )
       .frame(width: 1520, height: 1120)
       EllipticalGradient(colors: [color.opacity(near), color.opacity(0)], center: .center)

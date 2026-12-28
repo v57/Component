@@ -124,6 +124,12 @@ struct EffectModifier<V: Equatable>: ViewModifier {
           let move = EffectMove(effect, at: moving, size: proxy.size)
           return content.scaleEffect(move.scale).rotationEffect(.degrees(move.angle)).offset(x: move.x, y: move.y)
         }
+        .background {
+          if let time, effect == .burst, !reduceMotion {
+            EffectDrawing(
+              effect: effect, time: time, amount: amount, cornerRadius: cornerRadius, reduceMotion: false, isBehind: true)
+          }
+        }
         .overlay {
           if let time {
             EffectDrawing(
@@ -208,6 +214,8 @@ private struct EffectDrawing: View {
   let amount: Int
   let cornerRadius: CGFloat
   let reduceMotion: Bool
+  /// The part of it behind the view: half of the confetti.
+  var isBehind = false
 
   private let spread: CGFloat = 130
 
@@ -512,12 +520,8 @@ private struct EffectDrawing: View {
   /// Thrown from one place on the view's top edge: pieces in three sizes rise, spread, turn over and fall, every other
   /// one behind the view.
   private func confetti(in context: GraphicsContext, _ rect: CGRect) {
-    var behind = context
-    var around = Path(rect.insetBy(dx: -spread, dy: -spread))
-    around.addPath(outline(rect, by: 0))
-    behind.clip(to: around, style: FillStyle(eoFill: true))
     let hues: [Hue] = [.accent, .yellow, .accent, .orange, .pink]
-    for i in 0..<54 {
+    for i in 0..<54 where i.isMultiple(of: 2) != isBehind {
       let n = Double(i)
       let q = (n * 0.618).truncatingRemainder(dividingBy: 1) * 2 - 1
       let k = (n * 0.755).truncatingRemainder(dividingBy: 1)
@@ -531,7 +535,7 @@ private struct EffectDrawing: View {
       let width = [4.5, 7, 10][near] + k * 1.5
       let height = i % 4 == 0 ? width : width * 0.55
       let grow = 0.5 + min(1, t * 9) * 0.5
-      var piece = i.isMultiple(of: 2) ? context : behind
+      var piece = context
       piece.opacity = t > 0.8 ? (1 - t) / 0.2 : 1
       piece.translateBy(
         x: rect.midX + q * min(rect.width * 0.36, 90) + q * (60 + k * 90) * (0.8 + Double(near) * 0.25) * 0.72 * out

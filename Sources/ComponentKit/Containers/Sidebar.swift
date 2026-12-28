@@ -1576,7 +1576,8 @@ private struct ContRowModifiedTaps: ViewModifier {
   let clicked: (@MainActor (AnyHashable, EventModifiers) -> Void)?
 
   func body(content: Content) -> some View {
-    #if os(macOS)
+    // v57/SwiftUI (SWIFTUI on the Mac) has no `TapGesture.modifiers`.
+    #if os(macOS) && !SWIFTUI
       if let row, let clicked {
         content
           .highPriorityGesture(TapGesture().modifiers([.command, .shift]).onEnded { clicked(row, [.command, .shift]) })
