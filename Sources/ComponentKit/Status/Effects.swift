@@ -4,66 +4,77 @@ import SwiftUI
 public enum KitEffect: Hashable, Sendable {
   // Feedback
 
-  /// It worked: a green wash and a small pop.
+  /// It worked: a green wash, a small swell and a ring that leaves its edge.
   case success
-  /// It didn't: a red wash and a shake.
+  /// It didn't: a red wash and a shake, and a red edge that stays until it has been read.
   case failure
-  /// Something arrived or changed: a quick scale.
+  /// It changed in place: a quick swell.
   case pop
-  /// Something landed here: an accent wash that fades.
+  /// It is here: an accent wash that fades as a light crosses it, and a small hop.
   case wash
-  /// Look here: a ring that grows and fades.
+  /// Look here: four corners close in on the view and hold it.
   case pulse
 
   // Flourishes: pieces that leave the view or land on it
 
-  /// Worth celebrating (published, all tests passed, inbox zero): confetti bursts from the view and falls away.
+  /// Worth celebrating (published, all tests passed, inbox zero): confetti is thrown from the view's top edge, half of it
+  /// behind the view, turns over and falls.
   case burst
   /// Earned (a streak, an achievement, points): the symbol sprays up from the view's top edge in an arc and falls
   /// back. `.fountain("star.fill", .yellow)`.
   case fountain(_ systemImage: String = "star.fill", _ hue: Hue = .yellow)
-  /// Kept or counted (liked, starred, +1): the symbol rises from the view's top edge and fades, two smaller ones
-  /// after it. `.float("heart.fill", .pink)`.
+  /// One more was counted (liked, starred): how many rises over the view's end and fades, as "+1", or "+3" when the
+  /// number it plays on grew by three. With a symbol of its own that rises instead: `.float("heart.fill", .pink)`.
   case float(_ systemImage: String = "plus", _ hue: Hue = .accent)
-  /// Sent off (sent, pushed, uploaded, shared): the symbol leaves the view's trailing edge and flies away up and to
-  /// the right while the view recoils. `.send("paperplane.fill")`.
+  /// Sent off (sent, pushed, uploaded, shared): the symbol crouches at the view's end, then leaves on a rising arc
+  /// while the view recoils. `.send("paperplane.fill")`.
   case send(_ systemImage: String = "paperplane.fill", _ hue: Hue = .accent)
   /// Came in (received, downloaded, saved here): the symbol drops onto the view's top edge, lands and sinks in while
   /// the view dips. `.receive("arrow.down.circle.fill")`.
   case receive(_ systemImage: String = "arrow.down.circle.fill", _ hue: Hue = .accent)
-  /// Gone (cleared, emptied, deleted a draft): grey puffs blow out from the view and thin away.
+  /// Gone (cleared, emptied, deleted a draft): it breaks up into dust from the middle out, and the dust drifts off.
   case poof
-  /// New or generated (a summary, a suggestion, a fresh result): small stars twinkle around the view.
+  /// New or generated (a summary, a suggestion, a fresh result): small stars twinkle around the view's edge.
   case sparkle
   /// Approved (verified, merged, signed): the symbol stamps down on the view's top-trailing corner, like a seal,
-  /// with a ring and a wash.
+  /// with a ring, and stays there a while.
   /// `.stamp("checkmark.seal.fill", .green)`.
   case stamp(_ systemImage: String = "checkmark.seal.fill", _ hue: Hue = .green)
 
   // Light: drawn on or around the view's edge
 
-  /// Refreshed or up to date: a band of accent light sweeps across.
+  /// The same as `wash`.
   case shimmer
-  /// Ready (connected, unlocked, your turn): a soft accent halo blooms around the view and fades.
+  /// The same as `pulse`.
   case glow
-  /// Reached (pinged, broadcast, shared nearby): three rings ripple out from the view's edge.
+  /// The same as `wash`.
   case ripple
-  /// Came full circle (synced, backed up, a loop closed): a light runs once around the view's edge.
+  /// All of it is done (synced, backed up, a loop closed): a green line runs once around the view's edge and closes.
   case trace
 
   // Moves: the view itself moves
 
-  /// Not now (locked, nothing to do, finish something else first): a short tilt back and forth, softer than
-  /// `.failure`.
+  /// Not possible now (locked, nothing to do, finish something else first): no, twice, with a grey edge. Red is for
+  /// what failed.
   case wiggle
-  /// Here it is (a new item, a fresh notification): the view hops, lands with a squash and hops once more.
+  /// The same as `pop`.
   case bounce
-  /// Picked or snapped in (chosen, dropped into place): the view wobbles wider and taller and settles.
+  /// The same as `pop`.
   case jelly
-  /// Still alive (connected, live, listening): two quick beats.
+  /// The same as `pulse`.
   case heartbeat
   /// This way (more to see, swipe, next): the view nudges toward its trailing side twice.
   case nudge
+
+  /// What is drawn: cases that looked and meant the same as another play that one.
+  var drawn: KitEffect {
+    switch self {
+    case .bounce, .jelly: .pop
+    case .glow, .heartbeat: .pulse
+    case .ripple, .shimmer: .wash
+    default: self
+    }
+  }
 }
 
 extension View {
@@ -86,550 +97,484 @@ extension View {
   }
 }
 
-/// Plays an effect on a clock: each play stamps a start, and every frame draws the effect at its progress `t`
-/// (0…1), so a repeat simply restarts and the view keeps its identity between plays.
+/// Plays an effect on a clock: each play stamps a start, and every frame draws the effect at its time (seconds), so a
+/// repeat simply restarts and the view keeps its identity between plays.
 struct EffectModifier<V: Equatable>: ViewModifier {
   let effect: KitEffect
   let trigger: V
   let cornerRadius: CGFloat
   @State private var start: Date?
-  @State private var plays = 0
+  /// How many were counted, for `float`.
+  @State private var amount = 1
   @Environment(\.kitWindowIsActive) private var isActive
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+  init(effect: KitEffect, trigger: V, cornerRadius: CGFloat) {
+    self.effect = effect.drawn
+    self.trigger = trigger
+    self.cornerRadius = cornerRadius
+  }
+
   func body(content: Content) -> some View {
     TimelineView(.animation(paused: start == nil)) { timeline in
-      let t = progress(at: timeline.date)
-      let move = t.map { reduceMotion ? EffectMove() : EffectMove(effect, at: $0) } ?? EffectMove()
+      let time = time(at: timeline.date)
+      let moving = reduceMotion ? nil : time
       content
-        .scaleEffect(x: move.scaleX, y: move.scaleY, anchor: move.anchor)
-        .rotationEffect(.degrees(move.angle))
-        .offset(x: move.x, y: move.y)
+        .visualEffect { [effect] content, proxy in
+          let move = EffectMove(effect, at: moving, size: proxy.size)
+          return content.scaleEffect(move.scale).rotationEffect(.degrees(move.angle)).offset(x: move.x, y: move.y)
+        }
         .overlay {
-          if let t {
+          if let time {
             EffectDrawing(
-              effect: effect, t: t, seed: plays, cornerRadius: cornerRadius, reduceMotion: reduceMotion)
+              effect: effect, time: time, amount: amount, cornerRadius: cornerRadius, reduceMotion: reduceMotion)
           }
         }
     }
-    .onChange(of: trigger) { play() }
+    .onChange(of: trigger) { old, new in
+      if let old = old as? Int, let new = new as? Int { amount = new - old } else { amount = 1 }
+      play()
+    }
     .task(id: start) {
       guard start != nil else { return }
-      await kitSleep(for: .seconds(duration))
+      await kitSleep(for: .seconds(duration * KitLaunchOptions.slowMotion))
       if !Task.isCancelled { start = nil }
     }
   }
 
   private func play() {
     guard isActive else { return }
-    plays += 1
     start = .now
   }
 
   private var duration: Double {
-    if reduceMotion { return 0.3 }
     switch effect {
-    case .success, .failure, .pop, .wash, .pulse: return 0.55
-    case .wiggle, .jelly, .nudge: return 0.6
-    case .bounce: return 0.65
-    case .poof: return 0.7
-    case .send: return 0.75
-    case .shimmer, .receive, .heartbeat: return 0.8
-    case .burst, .float, .glow, .trace: return 0.9
-    case .stamp: return 1
-    case .sparkle, .ripple: return 1.1
-    case .fountain: return 1.2
+    case .failure: 1.7
+    case .stamp: reduceMotion ? 0.9 : 2.6
+    case .pulse, .nudge: 1.1
+    case .trace, .sparkle, .fountain: 1.12
+    case .burst: 1.18
+    case .poof, .success: 0.95
+    case .float: 0.72
+    default: 0.7
     }
   }
 
-  private func progress(at date: Date) -> Double? {
-    guard let start else { return nil }
-    return min(1, max(0, date.timeIntervalSince(start) / duration))
+  private func time(at date: Date) -> Double? {
+    start.map { min(duration, max(0, date.timeIntervalSince($0) / KitLaunchOptions.slowMotion)) }
   }
 }
 
-/// How an effect moves the view itself at progress `t`: scale, tilt and offset.
+/// How an effect moves the view itself: scale, tilt and offset.
 private struct EffectMove {
-  var scaleX: CGFloat = 1
-  var scaleY: CGFloat = 1
-  var anchor: UnitPoint = .center
+  var scale: CGFloat = 1
   var angle: Double = 0
   var x: CGFloat = 0
   var y: CGFloat = 0
 
-  init() {}
-
-  init(_ effect: KitEffect, at t: Double) {
+  init(_ effect: KitEffect, at time: Double?, size: CGSize) {
+    guard let time else { return }
+    // How much a view may grow: never more than 7 points, however wide it is.
+    let side = max(size.width, size.height, 1)
+    let grow = min(0.08, 7 / side)
     switch effect {
-    case .success, .pop: scale(1 + 0.06 * sin(easeOut(t) * .pi))
-    case .burst: scale(1 + 0.05 * sin(min(1, t * 2.2) * .pi))
-    case .float, .fountain: scale(1 + 0.04 * sin(min(1, t * 3) * .pi))
-    case .send: scale(1 - 0.04 * sin(min(1, t * 3) * .pi))
-    case .poof: scale(1 - 0.04 * sin(min(1, t * 2.5) * .pi))
-    case .receive: scale(1 - 0.05 * sin(window(t, 0.4, 0.7) * .pi))
-    case .stamp: scale(1 - 0.035 * sin(window(t, 0.18, 0.43) * .pi))
-    case .heartbeat: scale(1 + 0.07 * beat(t, at: 0.18) + 0.05 * beat(t, at: 0.45))
-    case .failure:
-      let e = easeOut(t)
-      x = 4 * sin(e * .pi * 6) * (1 - e)
-    case .wiggle:
-      angle = 2.5 * sin(t * .pi * 4) * (1 - t)
-    case .nudge:
-      x = 6 * abs(sin(t * .pi * 2)) * (1 - t)
-    case .jelly:
-      let wobble = 0.07 * sin(t * .pi * 3.5) * (1 - t)
-      scaleX = 1 + wobble
-      scaleY = 1 - wobble
-    case .bounce:
-      // A hop, a squash on landing (anchored at the bottom), then a small second hop.
-      anchor = .bottom
-      if t < 0.55 { y = -10 * sin(t / 0.55 * .pi) }
-      if t > 0.65 { y = -3 * sin((t - 0.65) / 0.35 * .pi) }
-      let squash = sin(window(t, 0.5, 0.7) * .pi)
-      scaleX = 1 + 0.05 * squash
-      scaleY = 1 - 0.07 * squash
+    case .success: scale = 1 + grow * 0.7 * keys(time / 0.38, [0, 1, 0], at: [0, 0.3, 1])
+    case .failure: x = keys(time / 0.42, [0, -5, 5, -3.5, 3.5, -1.5, 0])
+    case .pop:
+      let up = min(0.12, 9 / side)
+      scale = 1 + up * keys(time / 0.38, [0, 1, -0.2, 0], at: [0, 0.3, 0.66, 1])
+    case .wash: y = keys(time / 0.42, [0, -4, 0.5, 0], at: [0, 0.2, 0.7, 1])
+    case .burst: scale = 1 + grow * 0.8 * keys(time / 0.42, [0, 1, 0], at: [0, 0.3, 1])
+    case .fountain: scale = 1 + grow * keys(time / 0.38, [0, -1, 0.4, 0], at: [0, 0.2, 0.55, 1])
+    case .send:
+      let recoil = keys((time - 0.09) / 0.38, [0, 1, 0], at: [0, 0.25, 1])
+      (x, y) = (-3 * recoil, 2 * recoil)
+    case .receive: y = keys((time - 0.18) / 0.34, [0, 4, -1, 0], at: [0, 0.3, 0.7, 1])
+    case .poof: scale = 1 - 0.04 * keys(time / 0.4, [0, 1, 0], at: [0, 0.4, 1])
+    case .stamp:
+      let hit = keys((time - 0.12) / 0.22, [0, 1, 0])
+      (scale, angle) = (1 - grow * 0.7 * hit, 0.25 * hit)
+    case .wiggle: x = keys(time / 0.3, [0, -5, 4.5, -2.5, 0], at: [0, 0.18, 0.5, 0.78, 1])
+    case .nudge: x = 7 * pow(sin(min(1, time / 0.62) * 2 * .pi), 2)
     default: break
     }
   }
-
-  private mutating func scale(_ value: CGFloat) {
-    scaleX = value
-    scaleY = value
-  }
-
-  /// A short bump around `center`, 1 at its top.
-  private func beat(_ t: Double, at center: Double) -> Double {
-    exp(-pow((t - center) / 0.08, 2))
-  }
 }
 
-/// What an effect draws over its view at progress `t`.
+/// What an effect draws over its view. It is drawn larger than the view, so nothing is cut off at its edge.
 private struct EffectDrawing: View {
   let effect: KitEffect
-  let t: Double
-  let seed: Int
+  let time: Double
+  let amount: Int
   let cornerRadius: CGFloat
   let reduceMotion: Bool
 
+  private let spread: CGFloat = 130
+
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
     ZStack {
-      if let wash = washHue {
-        shape.fill(wash.fill).opacity((1 - easeOut(t)) * 0.22)
+      if let wash {
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(wash.hue.soft(1)).opacity(wash.opacity)
       }
-      if !reduceMotion {
-        switch effect {
-        case .pulse:
-          shape.stroke(Hue.accent.fill, lineWidth: 2)
-            .scaleEffect(1 + easeOut(t) * 0.25)
-            .opacity(1 - easeOut(t))
-        case .burst:
-          Confetti(t: t, seed: seed)
-        case .fountain(let symbol, let hue):
-          Fountain(systemImage: symbol, hue: hue, t: t, seed: seed)
-        case .float(let symbol, let hue):
-          FloatingSymbols(systemImage: symbol, hue: hue, t: t)
-        case .send(let symbol, let hue):
-          SentSymbol(systemImage: symbol, hue: hue, t: t)
-        case .receive(let symbol, let hue):
-          ReceivedSymbol(systemImage: symbol, hue: hue, t: t)
-        case .poof:
-          Poof(t: t, seed: seed)
-        case .sparkle:
-          Sparkles(t: t, seed: seed)
-        case .stamp(let symbol, let hue):
-          Stamp(systemImage: symbol, hue: hue, t: t)
-        case .shimmer:
-          Shimmer(t: t).clipShape(shape)
-        case .glow:
-          Glow(cornerRadius: cornerRadius, t: t)
-        case .ripple:
-          Ripple(shape: shape, t: t)
-        case .trace:
-          Trace(shape: shape, t: t)
-        default:
-          EmptyView()
+      if effect == .wash, !reduceMotion {
+        EffectLight(progress: time / 0.52).clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+      }
+      if effect == .trace, !reduceMotion {
+        // All the way round, closed, held, gone.
+        RoundedRectangle(cornerRadius: cornerRadius + 2, style: .continuous)
+          .inset(by: -2)
+          .trim(from: 0, to: 0.06 + 0.94 * (1 - pow(1 - min(1, time / 0.45), 2.6)))
+          .stroke(Hue.green.fill, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+          .opacity(keys(time, [1, 1, 0], at: [0, 0.7, 1], eased: false))
+      }
+      if reduceMotion ? ring != nil : drawsPieces {
+        Canvas { context, size in
+          draw(in: &context, CGRect(origin: .zero, size: size).insetBy(dx: spread, dy: spread))
         }
+        .padding(-spread)
       }
     }
     .allowsHitTesting(false)
     .accessibilityHidden(true)
   }
 
-  /// The colour the effect leaves; under Reduce Motion every effect keeps its colour as a wash.
-  private var washHue: Hue? {
+  private var drawsPieces: Bool { effect != .pop && effect != .wash && effect != .trace }
+
+  /// The tint the effect leaves on the view. Under Reduce Motion every effect that isn't an edge keeps one.
+  private var wash: (hue: Hue, opacity: Double)? {
+    func tint(_ hue: Hue, _ most: Double, _ length: Double) -> (Hue, Double)? {
+      guard time < length else { return nil }
+      return (hue, most * keys(time / length, [0, 1, 0], at: [0, 0.12, 1]))
+    }
     switch effect {
-    case .success: return .green
-    case .failure: return .red
-    case .wash: return .accent
-    case .stamp(_, let hue): return hue
-    case .pop, .pulse: return nil
-    case .float(_, let hue), .send(_, let hue), .receive(_, let hue), .fountain(_, let hue):
-      return reduceMotion ? hue : nil
-    case .burst, .sparkle, .shimmer, .glow, .ripple, .trace, .bounce, .jelly, .heartbeat, .nudge:
-      return reduceMotion ? .accent : nil
-    case .wiggle, .poof: return reduceMotion ? .gray : nil
+    case .success: return tint(.green, 0.26, 0.9)
+    case .failure: return tint(.red, 0.26, 0.9)
+    case .pop: return tint(.accent, 0.2, 0.52)
+    case .wash: return time < 0.62 ? (.accent, 0.26 * (1 - min(1, time / 0.62))) : nil
+    default: break
+    }
+    guard reduceMotion else { return nil }
+    switch effect {
+    case .stamp(_, let hue), .float(_, let hue), .send(_, let hue), .receive(_, let hue), .fountain(_, let hue):
+      return tint(hue, 0.3, 0.7)
+    case .trace: return tint(.green, 0.3, 0.9)
+    case .poof: return tint(.gray, 0.3, 0.9)
+    case .burst, .sparkle: return tint(.accent, 0.3, 0.7)
+    default: return nil
     }
   }
-}
 
-// MARK: - Flourishes
+  /// An edge that stands still and goes: a failure to read, a refusal, and look here where nothing may move.
+  private var ring: (hue: Hue, opacity: Double, width: CGFloat)? {
+    switch effect {
+    case .failure: (.red, keys(time / 1.7, [0.9, 0.9, 0], at: [0, 0.75, 1], eased: false), 1.5)
+    case .wiggle: (.gray, keys(time / 0.46, [0.7, 0.7, 0], at: [0, 0.5, 1], eased: false), 1.5)
+    case .pulse, .nudge: reduceMotion ? (.accent, keys(time / 1.1, [1, 1, 0], at: [0, 0.6, 1], eased: false), 2.5) : nil
+    default: nil
+    }
+  }
 
-/// Confetti: bits leave the view's edge in every direction, spin, drop a little and fade.
-private struct Confetti: View {
-  let t: Double
-  let seed: Int
+  private func draw(in context: inout GraphicsContext, _ rect: CGRect) {
+    if let ring {
+      var edge = context
+      edge.opacity = ring.opacity
+      edge.stroke(outline(rect, by: ring.width / 2), with: .style(ring.hue.fill), lineWidth: ring.width)
+    }
+    guard !reduceMotion else { return }
+    switch effect {
+    case .success: ripple(in: context, rect)
+    case .pulse: corners(in: context, rect)
+    case .burst: confetti(in: context, rect)
+    case .fountain(let symbol, let hue): fountain(in: context, rect, symbol, hue)
+    case .float(let symbol, let hue): count(in: context, rect, symbol, hue)
+    case .send(let symbol, let hue): sent(in: context, rect, symbol, hue)
+    case .receive(let symbol, let hue): received(in: context, rect, symbol, hue)
+    case .poof: dust(in: context, rect)
+    case .sparkle: sparkles(in: context, rect)
+    case .stamp(let symbol, let hue): stamp(in: context, rect, symbol, hue)
+    case .nudge: arrows(in: context, rect)
+    default: break
+    }
+  }
 
-  private static let hues: [Hue] = [.accent, .yellow, .pink, .green, .purple, .orange]
-  private let spread: CGFloat = 56
+  private func outline(_ rect: CGRect, by outset: CGFloat) -> Path {
+    Path(
+      roundedRect: rect.insetBy(dx: -outset, dy: -outset), cornerRadius: max(0, cornerRadius + outset), style: .continuous)
+  }
 
-  var body: some View {
-    Canvas { context, size in
-      let rect = CGRect(origin: .zero, size: size).insetBy(dx: spread, dy: spread)
-      let center = CGPoint(x: rect.midX, y: rect.midY)
-      var random = SeededRandom(seed: seed)
-      let count = 22
-      let travel = easeOut(t)
-      for i in 0..<count {
-        let angle = Double(i) / Double(count) * 2 * .pi + random.next(in: -0.16...0.16)
-        let distance = random.next(in: 22...52)
-        let size = random.next(in: 3...6)
-        let spin = random.next(in: -3...3) * .pi
-        let round = i % 3 == 0
-        let start = CGPoint(x: center.x + cos(angle) * rect.width / 2, y: center.y + sin(angle) * rect.height / 2)
-        let point = CGPoint(
-          x: start.x + cos(angle) * distance * travel,
-          y: start.y + sin(angle) * distance * travel + 20 * t * t)
-        let grow = min(1, t / 0.08)
-        let opacity = t < 0.55 ? 1 : 1 - (t - 0.55) / 0.45
-        var piece = context
-        piece.opacity = opacity
-        piece.translateBy(x: point.x, y: point.y)
-        piece.rotate(by: .radians(spin * t))
-        piece.scaleBy(x: grow, y: grow)
-        let bounds =
-          round
-          ? CGRect(x: -size / 2, y: -size / 2, width: size, height: size)
-          : CGRect(x: -size / 2, y: -size * 0.3, width: size, height: size * 0.6)
-        let path = round ? Path(ellipseIn: bounds) : Path(roundedRect: bounds, cornerRadius: 1)
-        piece.fill(path, with: .style(Self.hues[i % Self.hues.count].fill))
+  /// Draws a symbol `size` points large at `point`, moved, turned and scaled.
+  private func symbol(
+    in context: GraphicsContext, _ name: String, _ hue: Hue, size: CGFloat, at point: CGPoint, opacity: Double,
+    scale: CGSize = CGSize(width: 1, height: 1), angle: Double = 0
+  ) {
+    guard opacity > 0.001, scale.width > 0.01, scale.height > 0.01 else { return }
+    var piece = context
+    piece.opacity = min(1, opacity)
+    piece.translateBy(x: point.x, y: point.y)
+    piece.rotate(by: .degrees(angle))
+    piece.scaleBy(x: scale.width, y: scale.height)
+    piece.draw(
+      Text(Image(systemName: name)).font(.system(size: size, weight: .semibold)).foregroundStyle(hue.fill), at: .zero)
+  }
+
+  // MARK: It worked
+
+  private func ripple(in context: GraphicsContext, _ rect: CGRect) {
+    let u = time / 0.62
+    guard u < 1 else { return }
+    var ring = context
+    ring.opacity = 0.7 * (1 - easeOut(u))
+    ring.stroke(outline(rect, by: 1 + 9 * easeOut(u)), with: .style(Hue.green.fill), lineWidth: 2)
+  }
+
+  private func stamp(in context: GraphicsContext, _ rect: CGRect, _ name: String, _ hue: Hue) {
+    let corner = CGPoint(x: rect.maxX - 3, y: rect.minY + 3)
+    let u = time / 2.6
+    let ring = (time - 0.12) / 0.38
+    if ring > 0, ring < 1 {
+      var circle = context
+      circle.opacity = 0.8 * (1 - easeOut(ring))
+      let radius = 13 * (0.8 + 0.9 * easeOut(ring))
+      circle.stroke(
+        Path(ellipseIn: CGRect(x: corner.x - radius, y: corner.y - radius, width: radius * 2, height: radius * 2)),
+        with: .style(hue.fill), lineWidth: 2)
+    }
+    // Down at once, a squash as it hits, and then it stands there.
+    let size = keys(u, [1.9, 0.88, 1, 1, 0.8], at: [0, 0.046, 0.09, 0.92, 1], eased: false)
+    symbol(
+      in: context, name, hue, size: 20, at: corner, opacity: u > 0.92 ? (1 - u) / 0.08 : 1,
+      scale: CGSize(width: size, height: size), angle: -18 * (1 - min(1, u / 0.046)))
+  }
+
+  // MARK: Look here
+
+  /// Four corners come in on the view, let go a little, and hold it.
+  private func corners(in context: GraphicsContext, _ rect: CGRect) {
+    let u = time / 1.05
+    guard u < 1 else { return }
+    let away = keys(u, [11, 0, 4, 0, 0], at: [0, 0.24, 0.44, 0.62, 1])
+    let arm = min(14, rect.height / 2.4)
+    let radius = min(cornerRadius, arm) + 3
+    var pen = context
+    pen.opacity = keys(u, [0.35, 1, 1, 1, 0], at: [0, 0.24, 0.44, 0.62, 1])
+    for (right, bottom) in [(false, false), (true, false), (true, true), (false, true)] {
+      let (sx, sy): (CGFloat, CGFloat) = (right ? -1 : 1, bottom ? -1 : 1)
+      let corner = CGPoint(
+        x: (right ? rect.maxX : rect.minX) - sx * (3 + away), y: (bottom ? rect.maxY : rect.minY) - sy * (3 + away))
+      var path = Path()
+      path.move(to: CGPoint(x: corner.x, y: corner.y + sy * arm))
+      path.addLine(to: CGPoint(x: corner.x, y: corner.y + sy * radius))
+      path.addQuadCurve(to: CGPoint(x: corner.x + sx * radius, y: corner.y), control: corner)
+      path.addLine(to: CGPoint(x: corner.x + sx * arm, y: corner.y))
+      pen.stroke(path, with: .style(Hue.accent.fill), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+    }
+  }
+
+  private func arrows(in context: GraphicsContext, _ rect: CGRect) {
+    for i in 0..<2 {
+      let u = (time - Double(i) * 0.3) / 0.42
+      guard u > 0, u < 1 else { continue }
+      symbol(
+        in: context, "chevron.forward", .accent, size: 13,
+        at: CGPoint(x: rect.maxX - 26 + keys(u, [-8, 4, 12], at: [0, 0.4, 1]), y: rect.midY),
+        opacity: keys(u, [0, 1, 0], at: [0, 0.4, 1]))
+    }
+  }
+
+  // MARK: It came in, it left
+
+  /// What was added rises over the view's end.
+  private func count(in context: GraphicsContext, _ rect: CGRect, _ name: String, _ hue: Hue) {
+    let u = time / 0.72
+    let point = CGPoint(x: rect.maxX - 6, y: rect.minY + 2 + keys(u, [8, -5, -8, -18], at: [0, 0.24, 0.6, 1]))
+    let scale = keys(u, [0.6, 1.12, 1, 1], at: [0, 0.24, 0.6, 1])
+    let opacity = keys(u, [0.6, 1, 1, 0], at: [0, 0.24, 0.6, 1])
+    guard name == "plus" else {
+      return symbol(
+        in: context, name, hue, size: 15, at: point, opacity: opacity, scale: CGSize(width: scale, height: scale))
+    }
+    var text = context
+    text.opacity = opacity
+    text.translateBy(x: point.x, y: point.y)
+    text.scaleBy(x: scale, y: scale)
+    text.draw(
+      Text(verbatim: (amount < 0 ? "−" : "+") + abs(amount).formatted()).font(.system(size: 13, weight: .bold))
+        .foregroundStyle(hue.text), at: .zero)
+  }
+
+  /// It crouches for a moment where it stands, then leaves on a rising arc.
+  private func sent(in context: GraphicsContext, _ rect: CGRect, _ name: String, _ hue: Hue) {
+    let u = time / 0.64
+    guard u < 1 else { return }
+    let t = max(0, (u - 0.1) / 0.9)
+    let q = t * t * (3 - 2 * t) * 0.6 + t * 0.4
+    let crouch = min(1, u / 0.1)
+    symbol(
+      in: context, name, hue, size: 15,
+      at: CGPoint(
+        x: rect.maxX - 14 - 4 * crouch + 116 * q, y: rect.midY + 3 * crouch - 96 * pow(q, 1.2)),
+      opacity: t > 0.62 ? (1 - t) / 0.38 : 1, scale: CGSize(width: 1.05 - 0.35 * q, height: 1.05 - 0.35 * q),
+      angle: -18 * q)
+  }
+
+  /// It falls, and everything answers at the moment it touches.
+  private func received(in context: GraphicsContext, _ rect: CGRect, _ name: String, _ hue: Hue) {
+    let hit = 0.18
+    let after = (time - hit) / 0.22
+    let line = (time - hit) / 0.46
+    if line > 0, line < 1 {
+      let width = min(rect.width, 150) * keys(line, [0.12, 0.8, 1], at: [0, 0.4, 1])
+      var ground = context
+      ground.opacity = keys(line, [1, 1, 0], at: [0, 0.4, 1])
+      let bar = CGRect(x: rect.midX - width / 2, y: rect.minY - 1, width: width, height: 3)
+      ground.fill(Path(roundedRect: bar, cornerRadius: 1.5), with: .style(hue.fill))
+    }
+    guard after < 1 else { return }
+    let fall = min(1, time / hit)
+    let rest = CGPoint(x: rect.midX, y: rect.minY - 10)
+    if after <= 0 {
+      symbol(in: context, name, hue, size: 17, at: CGPoint(x: rest.x, y: rest.y - 46 * (1 - pow(fall, 1.6))), opacity: 1)
+    } else {
+      symbol(
+        in: context, name, hue, size: 17, at: CGPoint(x: rest.x, y: rest.y + keys(after, [0, 3, 10], at: [0, 0.31, 1])),
+        opacity: keys(after, [1, 1, 0], at: [0, 0.31, 1]),
+        scale: CGSize(
+          width: keys(after, [1, 1.15, 0.5], at: [0, 0.31, 1]), height: keys(after, [1, 0.8, 0.5], at: [0, 0.31, 1])))
+    }
+  }
+
+  /// The view breaks up from the middle; its dust drifts off and up.
+  private func dust(in context: GraphicsContext, _ rect: CGRect) {
+    let far = max(1, hypot(rect.width, rect.height) / 2)
+    for i in 0..<54 {
+      let angle = Double(i) * 2.4
+      let reach = ((Double(i) + 0.5) / 54).squareRoot()
+      let (x, y) = (cos(angle) * reach * rect.width / 2, sin(angle) * reach * rect.height / 2)
+      let from = max(1, hypot(x, y))
+      let u = (time - min(0.24, from / far * 0.25)) / (0.52 + Double(i * 11 % 180) / 1000)
+      guard u > 0, u < 1 else { continue }
+      let out = Double(7 + i * 13 % 11) * keys(u, [0, 0.5, 1], at: [0, 0.25, 1])
+      let lift = keys(u, [0, -4, -14], at: [0, 0.25, 1])
+      let size = (2.5 + Double(i * 7 % 5) * 0.8) * keys(u, [0.4, 1.2, 0.3], at: [0, 0.25, 1])
+      let grain = CGRect(
+        x: rect.midX + x + x / from * out - size / 2, y: rect.midY + y + y / from * out + lift - size / 2,
+        width: size, height: size)
+      var piece = context
+      piece.opacity = keys(u, [0, 0.95, 0], at: [0, 0.25, 1]) * (0.4 + Double(i % 4) * 0.12)
+      piece.fill(i % 3 == 0 ? Path(grain) : Path(ellipseIn: grain), with: .style(KitColor.label))
+    }
+  }
+
+  // MARK: It was made for you, celebrate
+
+  /// Three at once from the first frame, evenly round the edge.
+  private func sparkles(in context: GraphicsContext, _ rect: CGRect) {
+    let around = 2 * (rect.width + rect.height)
+    for i in 0..<12 {
+      let turn = i / 3
+      let u = (time - Double(turn) * 0.11) / 0.62
+      guard u > 0, u < 1 else { continue }
+      var place = (Double(i * 5 % 12) / 12 + 0.04) * around
+      var point = CGPoint(x: rect.minX + place, y: rect.minY - 3)
+      if place >= rect.width {
+        place -= rect.width
+        point = CGPoint(x: rect.maxX + 3, y: rect.minY + place)
+        if place >= rect.height {
+          place -= rect.height
+          point = CGPoint(x: rect.maxX - place, y: rect.maxY + 3)
+          if place >= rect.width { point = CGPoint(x: rect.minX - 3, y: rect.maxY - (place - rect.width)) }
+        }
       }
+      let scale = keys(u, [turn == 0 ? 0.45 : 0, 1, 0], at: [0, 0.35, 1])
+      var star = context
+      star.translateBy(x: point.x, y: point.y)
+      star.rotate(by: .degrees(keys(u, [-30, 0, 30], at: [0, 0.35, 1])))
+      star.scaleBy(x: max(0.01, scale), y: max(0.01, scale))
+      star.fill(
+        Self.star(radius: CGFloat(13 + i * 7 % 3 * 4) / 2), with: .style(i % 3 == 1 ? Hue.yellow.fill : Hue.accent.fill))
     }
-    .padding(-spread)
-  }
-}
-
-/// The symbol rises from the view's top edge with a small sway, two smaller ones after it.
-private struct FloatingSymbols: View {
-  let systemImage: String
-  let hue: Hue
-  let t: Double
-
-  private let copies: [(delay: Double, x: CGFloat, rise: CGFloat, size: CGFloat)] = [
-    (0, 0, 36, 1), (0.14, -18, 26, 0.7), (0.24, 17, 22, 0.6),
-  ]
-
-  var body: some View {
-    ZStack {
-      ForEach(copies.indices, id: \.self) { i in
-        let copy = copies[i]
-        let local = min(1, max(0, (t - copy.delay) / (1 - copy.delay)))
-        let rise = easeOut(local)
-        Image(systemName: systemImage)
-          .font(.system(size: 15 * copy.size, weight: .semibold))
-          .foregroundStyle(hue.fill)
-          .scaleEffect(local == 0 ? 0.01 : 0.5 + 0.5 * min(1, local / 0.2) + 0.12 * sin(min(1, local / 0.4) * .pi))
-          .offset(x: copy.x * rise + 3 * sin(local * .pi * 2), y: -copy.rise * rise)
-          .opacity(local == 0 ? 0 : local < 0.5 ? 1 : 1 - (local - 0.5) / 0.5)
-      }
-    }
-    .frame(maxHeight: .infinity, alignment: .top)
-  }
-}
-
-/// The symbol pops up at the view's trailing edge and flies away up and to the right, faster and faster, with a
-/// short trail.
-private struct SentSymbol: View {
-  let systemImage: String
-  let hue: Hue
-  let t: Double
-
-  var body: some View {
-    ZStack {
-      ForEach(0..<4, id: \.self) { ghost in
-        let u = max(0, t - Double(ghost) * 0.05)
-        let point = position(pow(u, 1.7))
-        Image(systemName: systemImage)
-          .font(.system(size: 15, weight: .semibold))
-          .foregroundStyle(hue.fill)
-          .scaleEffect((0.4 + 0.6 * min(1, u / 0.15)) * (1 - 0.3 * u))
-          .rotationEffect(.degrees(-12 * u))
-          .offset(x: point.x, y: point.y)
-          .opacity((ghost == 0 ? 1 : 0.3 / Double(ghost)) * (u < 0.55 ? 1 : 1 - (u - 0.55) / 0.45))
-          .opacity(ghost > 0 && u < 0.05 ? 0 : 1)
-      }
-    }
-    .alignmentGuide(.trailing) { $0[.leading] - 2 }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-  }
-
-  /// A quadratic curve: out to the right first, then up.
-  private func position(_ u: Double) -> CGPoint {
-    let p1 = CGPoint(x: 36, y: 4)
-    let p2 = CGPoint(x: 76, y: -52)
-    return CGPoint(
-      x: 2 * (1 - u) * u * p1.x + u * u * p2.x,
-      y: 2 * (1 - u) * u * p1.y + u * u * p2.y)
-  }
-}
-
-/// Four-point stars just outside the view's edge, one after another: each grows, turns and shrinks.
-private struct Sparkles: View {
-  let t: Double
-  let seed: Int
-
-  private let spread: CGFloat = 24
-  /// Where the stars sit, as fractions of the view (outside 0…1 is beyond its edge).
-  private static let spots: [(x: Double, y: Double, size: Double)] = [
-    (0.06, -0.32, 13), (0.86, -0.42, 16), (1.09, 0.55, 11), (0.62, 1.36, 13), (-0.07, 0.95, 10), (0.4, -0.6, 9),
-  ]
-
-  var body: some View {
-    Canvas { context, size in
-      let rect = CGRect(origin: .zero, size: size).insetBy(dx: spread, dy: spread)
-      var random = SeededRandom(seed: seed)
-      for (i, spot) in Self.spots.enumerated() {
-        // Every star takes its jitter, shown or not, so a star that ends doesn't move the others.
-        let jitter = CGPoint(x: random.next(in: -4...4), y: random.next(in: -3...3))
-        let delay = Double(i) * 0.09
-        let local = (t - delay) / 0.5
-        guard local > 0, local < 1 else { continue }
-        let center = CGPoint(
-          x: rect.minX + rect.width * spot.x + jitter.x, y: rect.minY + rect.height * spot.y + jitter.y)
-        let scale = sin(local * .pi)
-        var star = context
-        star.translateBy(x: center.x, y: center.y)
-        star.rotate(by: .degrees(90 * local))
-        star.scaleBy(x: scale, y: scale)
-        let hue: Hue = i.isMultiple(of: 2) ? .yellow : .accent
-        star.fill(Self.star(radius: spot.size / 2), with: .style(hue.fill))
-      }
-    }
-    .padding(-spread)
   }
 
   /// A four-point star with concave sides, centred on the origin.
   private static func star(radius r: CGFloat) -> Path {
     var path = Path()
     let points = [CGPoint(x: 0, y: -r), CGPoint(x: r, y: 0), CGPoint(x: 0, y: r), CGPoint(x: -r, y: 0)]
-    let pinch = r * 0.28
     path.move(to: points[0])
     for i in 0..<4 {
       let next = points[(i + 1) % 4]
-      let corner = CGPoint(x: (points[i].x + next.x) * 0.5, y: (points[i].y + next.y) * 0.5)
-      path.addQuadCurve(to: next, control: CGPoint(x: corner.x * pinch / r, y: corner.y * pinch / r))
+      path.addQuadCurve(
+        to: next, control: CGPoint(x: (points[i].x + next.x) * 0.14, y: (points[i].y + next.y) * 0.14))
     }
     path.closeSubpath()
     return path
   }
+
+  /// Thrown from one place on the view's top edge: pieces in three sizes rise, spread, turn over and fall, every other
+  /// one behind the view.
+  private func confetti(in context: GraphicsContext, _ rect: CGRect) {
+    var behind = context
+    var around = Path(rect.insetBy(dx: -spread, dy: -spread))
+    around.addPath(outline(rect, by: 0))
+    behind.clip(to: around, style: FillStyle(eoFill: true))
+    let hues: [Hue] = [.accent, .yellow, .accent, .orange, .pink]
+    for i in 0..<54 {
+      let n = Double(i)
+      let q = (n * 0.618).truncatingRemainder(dividingBy: 1) * 2 - 1
+      let k = (n * 0.755).truncatingRemainder(dividingBy: 1)
+      let near = i % 3
+      let t = (time - Double(i * 7 % 70) / 1000) / (0.82 + k * 0.26)
+      guard t > 0, t < 1 else { continue }
+      let up = 40 + k * 46 - abs(q) * 14
+      let out = 1 - pow(1 - t, 2.2)
+      // Up and over without hanging there, then as fast as the air lets it fall.
+      let fall = up * 1.15 * (t < 0.55 ? 11.1 * t * t - 6.67 * t : 5.54 * t - 3.36)
+      let width = [4.5, 7, 10][near] + k * 1.5
+      let height = i % 4 == 0 ? width : width * 0.55
+      let grow = 0.5 + min(1, t * 9) * 0.5
+      var piece = i.isMultiple(of: 2) ? context : behind
+      piece.opacity = t > 0.8 ? (1 - t) / 0.2 : 1
+      piece.translateBy(
+        x: rect.midX + q * min(rect.width * 0.36, 90) + q * (60 + k * 90) * (0.8 + Double(near) * 0.25) * 0.72 * out
+          + sin(t * 7 + n) * 5 * t,
+        y: rect.minY + 4 + fall)
+      piece.rotate(by: .degrees((i.isMultiple(of: 2) ? -1 : 1) * (240 + k * 520) * t))
+      piece.scaleBy(x: grow, y: grow * (i % 4 == 0 ? 1 : 0.3 + 0.7 * abs(cos(t * 9 + n))))
+      let bounds = CGRect(x: -width / 2, y: -height / 2, width: width, height: height)
+      piece.fill(
+        i % 4 == 0 ? Path(ellipseIn: bounds) : Path(roundedRect: bounds, cornerRadius: 1.5),
+        with: .style(hues[i % 5].fill))
+    }
+  }
+
+  private func fountain(in context: GraphicsContext, _ rect: CGRect, _ name: String, _ hue: Hue) {
+    for i in 0..<27 {
+      let k = Double((i * 11 + 13) % 27 - 13) / 13
+      let t = (time - Double(i) * 0.008) / (0.64 + Double(i * 9 % 27) / 27 * 0.26)
+      guard t > 0, t < 1 else { continue }
+      let high = 20 + (1 - abs(k) * 0.45) * 16 + Double(i * 4 % 27) / 27 * 16
+      let grow = 0.5 + min(1, t * 5) * 0.5
+      symbol(
+        in: context, name, hue, size: [8, 11, 15][i % 3],
+        at: CGPoint(
+          x: rect.midX + k * 10 + k * min(110, rect.width * 0.4) * t, y: rect.minY + 2 - 4 * high * t * (1 - t) + 10 * t),
+        opacity: t > 0.72 ? (1 - t) / 0.28 : 1, scale: CGSize(width: grow, height: grow), angle: k * 200 * t)
+    }
+  }
 }
 
-/// A slanted band of accent light that crosses the view from left to right.
-private struct Shimmer: View {
-  let t: Double
+/// A light that crosses what has just come.
+private struct EffectLight: View {
+  let progress: Double
 
   var body: some View {
     GeometryReader { proxy in
-      let band = max(36, proxy.size.width * 0.3)
-      let e = easeInOut(t)
-      Rectangle()
-        .fill(Hue.accent.soft(0.32))
-        .mask(LinearGradient(colors: [.clear, .black, .clear], startPoint: .leading, endPoint: .trailing))
-        .frame(width: band, height: proxy.size.height * 3)
-        .rotationEffect(.degrees(18))
-        .position(
-          x: -band + (proxy.size.width + band * 2) * e,
-          y: proxy.size.height / 2)
-    }
-  }
-}
-
-/// The symbol sprays up from the view's top edge, each copy on its own arc, and falls back as it fades.
-private struct Fountain: View {
-  let systemImage: String
-  let hue: Hue
-  let t: Double
-  let seed: Int
-
-  var body: some View {
-    var random = SeededRandom(seed: seed)
-    let drops = (0..<10).map { i in
-      (delay: Double(i) * 0.035, vx: random.next(in: -64...64), vy: random.next(in: -125...(-95)),
-       size: random.next(in: 9...14), spin: random.next(in: -40...40))
-    }
-    ZStack {
-      ForEach(drops.indices, id: \.self) { i in
-        let drop = drops[i]
-        let local = max(0, t - drop.delay) / (1 - drop.delay)
-        // Seconds since launch, under a constant pull back down.
-        let time = local * 1.2
-        Image(systemName: systemImage)
-          .font(.system(size: drop.size, weight: .semibold))
-          .foregroundStyle(hue.fill)
-          .rotationEffect(.degrees(drop.spin * time))
-          .scaleEffect(min(1, local / 0.08))
-          .offset(x: drop.vx * time, y: drop.vy * time + 80 * time * time)
-          .opacity(local == 0 ? 0 : local < 0.6 ? 1 : 1 - (local - 0.6) / 0.4)
+      if progress < 1 {
+        LinearGradient(
+          colors: [.white.opacity(0), .white.opacity(0.45), .white.opacity(0)], startPoint: .leading, endPoint: .trailing
+        )
+        .offset(x: proxy.size.width * (2 * easeInOut(progress) - 1))
       }
     }
-    .frame(maxHeight: .infinity, alignment: .top)
-  }
-}
-
-/// The symbol falls onto the view's top edge, lands with a squash, then shrinks into the view.
-private struct ReceivedSymbol: View {
-  let systemImage: String
-  let hue: Hue
-  let t: Double
-
-  var body: some View {
-    let fall = min(1, t / 0.42)
-    let sink = window(t, 0.5, 1)
-    let squash = sin(window(t, 0.4, 0.55) * .pi)
-    Image(systemName: systemImage)
-      .font(.system(size: 16, weight: .semibold))
-      .foregroundStyle(hue.fill)
-      .scaleEffect(x: 1 + 0.18 * squash, y: 1 - 0.22 * squash, anchor: .bottom)
-      .scaleEffect(1 - 0.6 * easeOut(sink))
-      .offset(y: -40 * (1 - fall * fall) - 8 + 14 * easeOut(sink))
-      .opacity(min(1, t / 0.1) * (1 - sink))
-      .frame(maxHeight: .infinity, alignment: .top)
-  }
-}
-
-/// Grey puffs: soft circles blow out from inside the view, swell and thin away.
-private struct Poof: View {
-  let t: Double
-  let seed: Int
-
-  private let spread: CGFloat = 36
-
-  var body: some View {
-    Canvas { context, size in
-      let rect = CGRect(origin: .zero, size: size).insetBy(dx: spread, dy: spread)
-      let center = CGPoint(x: rect.midX, y: rect.midY)
-      var random = SeededRandom(seed: seed)
-      let e = easeOut(t)
-      let count = 10
-      for i in 0..<count {
-        let angle = Double(i) / Double(count) * 2 * .pi + random.next(in: -0.25...0.25)
-        let travel = random.next(in: 12...26)
-        let radius = random.next(in: 3...6)
-        let start = CGPoint(
-          x: center.x + cos(angle) * rect.width * 0.32, y: center.y + sin(angle) * rect.height * 0.32)
-        let point = CGPoint(x: start.x + cos(angle) * travel * e, y: start.y + sin(angle) * travel * e - 6 * e)
-        let r = radius + 6 * e
-        var puff = context
-        puff.opacity = 0.5 * pow(1 - t, 1.3) * min(1, t / 0.06)
-        puff.fill(
-          Path(ellipseIn: CGRect(x: point.x - r, y: point.y - r, width: r * 2, height: r * 2)),
-          with: .style(Hue.gray.fill))
-      }
-    }
-    .padding(-spread)
-  }
-}
-
-/// The symbol comes down from large onto the view's top-trailing corner (clear of its title); on impact a ring
-/// spreads from it.
-private struct Stamp: View {
-  let systemImage: String
-  let hue: Hue
-  let t: Double
-
-  var body: some View {
-    GeometryReader { proxy in
-      let size = min(max(proxy.size.height * 0.5, 16), 22)
-      let down = min(1, t / 0.2)
-      let ring = window(t, 0.2, 0.7)
-      let fade = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4
-      ZStack {
-        Circle()
-          .stroke(hue.fill, lineWidth: 1.5)
-          .frame(width: size * (1.1 + ring), height: size * (1.1 + ring))
-          .opacity(ring == 0 || ring == 1 ? 0 : 0.7 * (1 - ring))
-        Image(systemName: systemImage)
-          .font(.system(size: size, weight: .bold))
-          .foregroundStyle(hue.fill)
-          .scaleEffect(1 + 0.9 * (1 - down) * (1 - down))
-          .rotationEffect(.degrees(-8 * (1 - down)))
-          .opacity(down * fade)
-      }
-      .position(x: proxy.size.width - size * 0.25, y: size * 0.25)
-    }
-  }
-}
-
-/// A soft accent halo around the view that swells and fades; it is cut out of the view, so it never covers it.
-private struct Glow: View {
-  let cornerRadius: CGFloat
-  let t: Double
-
-  var body: some View {
-    let strength = pow(sin(t * .pi), 0.8)
-    HaloBand(cornerRadius: cornerRadius, outset: 3 + 6 * easeOut(t))
-      .fill(Hue.accent.fill, style: FillStyle(eoFill: true))
-      .blur(radius: 6)
-      .mask { HaloBand(cornerRadius: cornerRadius, outset: 40).fill(.black, style: FillStyle(eoFill: true)) }
-      .opacity(0.75 * strength)
-  }
-}
-
-/// Three rings that spread out from the view's edge one after another.
-private struct Ripple: View {
-  let shape: RoundedRectangle
-  let t: Double
-
-  var body: some View {
-    ZStack {
-      ForEach(0..<3, id: \.self) { i in
-        let local = window(t, Double(i) * 0.18, Double(i) * 0.18 + 0.64)
-        shape.inset(by: -26 * easeOut(local))
-          .stroke(Hue.accent.fill, lineWidth: 1.5)
-          .opacity(local == 0 || local == 1 ? 0 : 0.7 * (1 - local))
-      }
-    }
-  }
-}
-
-/// A short bright arc runs once around the view's edge, then the whole edge flashes as the loop closes.
-private struct Trace: View {
-  let shape: RoundedRectangle
-  let t: Double
-
-  var body: some View {
-    let run = easeInOut(min(1, t / 0.75))
-    let close = window(t, 0.7, 1)
-    ZStack {
-      shape.trim(from: max(0, run - 0.2), to: run)
-        .stroke(Hue.accent.fill, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-        .opacity(t < 0.75 ? 1 : 1 - close)
-      shape.stroke(Hue.accent.fill, lineWidth: 1.5)
-        .opacity(0.6 * sin(close * .pi))
-    }
-  }
-}
-
-/// A band around a rounded rectangle: its outline grown by `outset`, minus the rectangle (fill it even-odd).
-private struct HaloBand: Shape {
-  let cornerRadius: CGFloat
-  let outset: CGFloat
-
-  func path(in rect: CGRect) -> Path {
-    var path = Path(
-      roundedRect: rect.insetBy(dx: -outset, dy: -outset), cornerRadius: cornerRadius + outset, style: .continuous)
-    path.addPath(Path(roundedRect: rect, cornerRadius: cornerRadius, style: .continuous))
-    return path
   }
 }
 
@@ -637,21 +582,15 @@ private struct HaloBand: Shape {
 
 private func easeOut(_ t: Double) -> Double { 1 - (1 - t) * (1 - t) }
 private func easeInOut(_ t: Double) -> Double { t < 0.5 ? 2 * t * t : 1 - pow(-2 * t + 2, 2) / 2 }
-/// `t` mapped so `from…to` runs 0…1, clamped.
-private func window(_ t: Double, _ from: Double, _ to: Double) -> Double { min(1, max(0, (t - from) / (to - from))) }
-
-/// A tiny deterministic generator, so a play draws the same pieces every frame and the next play draws new ones.
-private struct SeededRandom {
-  private var state: UInt64
-
-  init(seed: Int) { state = UInt64(truncatingIfNeeded: seed) &* 0x9E37_79B9_7F4A_7C15 | 1 }
-
-  mutating func next(in range: ClosedRange<Double>) -> Double {
-    state ^= state << 13
-    state ^= state >> 7
-    state ^= state << 17
-    return range.lowerBound + Double(state % 10_000) / 10_000 * (range.upperBound - range.lowerBound)
-  }
+/// The value `t` of the way (0…1) through `values`, each at its place in `places` (evenly spread by default).
+private func keys(_ t: Double, _ values: [Double], at places: [Double]? = nil, eased: Bool = true) -> Double {
+  guard t > 0 else { return values[0] }
+  guard t < 1 else { return values[values.count - 1] }
+  let t = eased ? easeOut(t) : t
+  let places = places ?? values.indices.map { Double($0) / Double(values.count - 1) }
+  let next = places.firstIndex { $0 > t } ?? values.count - 1
+  let part = (t - places[next - 1]) / (places[next] - places[next - 1])
+  return values[next - 1] + (values[next] - values[next - 1]) * part
 }
 
 struct StatusEffectModifier: ViewModifier {

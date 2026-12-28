@@ -325,100 +325,92 @@ struct EffectsPage: View {
   /// Replays every effect on a loop (`--cycle` starts it, for captures).
   @State private var cycling = ProcessInfo.processInfo.arguments.contains("--cycle")
 
-  private static let feedback: [EffectDemo] = [
-    .card(".success", .success, note: "It worked: a green wash and a small pop", code: "view.effect(.success, on: saved)"),
-    .card(".failure", .failure, note: "It didn't: a red wash and a shake", code: "view.effect(.failure, on: failures)"),
-    .card(".pop", .pop, note: "Something arrived: a quick scale", code: "view.effect(.pop, on: arrivals)"),
-    .card(".wash", .wash, note: "Something landed: an accent wash", code: "view.effect(.wash, on: drops)"),
-    .card(".pulse", .pulse, note: "Look here: a ring that grows", code: "view.effect(.pulse, on: highlights)"),
-  ]
-
-  private static let flourishes: [EffectDemo] = [
-    .button(".burst", .burst, note: "Worth celebrating: confetti", code: "Button(\"Publish\") { … }.effect(.burst, on: published)",
-            title: "Publish", systemImage: "checkmark.seal", primary: true),
-    .button(".fountain", .fountain(), note: "Earned: symbols spray up and fall back",
-            code: "view.effect(.fountain(\"star.fill\", .yellow), on: streak)", title: "Claim", systemImage: "trophy"),
-    EffectDemo(
-      name: ".float", effect: .float(), note: "Kept or counted: the symbol rises",
-      code: "Button(\"Like\") { … }.effect(.float(\"heart.fill\", .pink), on: likes)",
-      host: .buttons([
-        ("Like", "heart", .float("heart.fill", .pink), false), ("Star", "star", .float("star.fill", .yellow), false),
-        ("Add", "plus", .float(), false),
-      ])),
-    EffectDemo(
-      name: ".send", effect: .send(), note: "Sent off: the symbol flies away",
-      code: "Button(\"Send\") { … }.effect(.send(\"paperplane.fill\"), on: sent)",
-      host: .buttons([
-        ("Send", "paperplane", .send(), true), ("Push", "arrow.up", .send("arrow.up.circle.fill", .green), false),
-      ])),
-    .card(".receive", .receive(), note: "Came in: the symbol drops in and sinks",
-          code: "row.effect(.receive(\"arrow.down.circle.fill\"), on: downloads)", title: "Downloads",
-          detail: "3 files"),
-    .card(".poof", .poof, note: "Gone: grey puffs blow away", code: "list.effect(.poof, on: cleared)",
-          title: "Drafts", detail: "Cleared"),
-    .button(".sparkle", .sparkle, note: "New or generated: stars twinkle",
-            code: "Button(\"Summarize\") { … }.effect(.sparkle, on: summaries)", title: "Summarize",
-            systemImage: "sparkles"),
-    .card(".stamp", .stamp(), note: "Approved: the symbol stamps down",
-          code: "card.effect(.stamp(\"checkmark.seal.fill\", .green), on: approvals)", title: "Pull request #42",
-          detail: "Review"),
-  ]
-
-  private static let light: [EffectDemo] = [
-    .card(".shimmer", .shimmer, note: "Refreshed: a band of light sweeps across", code: "card.effect(.shimmer, on: lastRefresh)",
-          title: "Inbox", detail: "Updated just now"),
-    .card(".glow", .glow, note: "Ready: a soft halo blooms", code: "view.effect(.glow, on: connected)",
-          title: "Studio Mac", detail: "Connected"),
-    .card(".ripple", .ripple, note: "Reached: rings ripple out", code: "view.effect(.ripple, on: pings)",
-          title: "Nearby", detail: "Pinged 2 devices"),
-    .card(".trace", .trace, note: "Came full circle: a light runs around the edge", code: "view.effect(.trace, on: syncs)",
-          title: "Vault", detail: "Synced"),
-  ]
-
-  private static let moves: [EffectDemo] = [
-    .card(".wiggle", .wiggle, note: "Not now: a short tilt", code: "row.effect(.wiggle, on: lockedTaps)",
-          title: "Archive is locked"),
-    .card(".bounce", .bounce, note: "Here it is: a hop and a squash", code: "row.effect(.bounce, on: arrivals)",
-          title: "New message", detail: "From Ana"),
-    .card(".jelly", .jelly, note: "Snapped in: a wobble that settles", code: "tile.effect(.jelly, on: drops)",
-          title: "Moved to Done"),
-    .card(".heartbeat", .heartbeat, note: "Still alive: two quick beats", code: "view.effect(.heartbeat, on: heartbeats)",
-          title: "Server", detail: "Live"),
-    .card(".nudge", .nudge, note: "This way: a nudge to the trailing side", code: "view.effect(.nudge, on: hints)",
-          title: "Swipe for more"),
+  private static let groups: [(String, [EffectDemo])] = [
+    ("It worked", [
+      .card(".success", .success, note: "The one to use", code: "view.effect(.success, on: saved)"),
+      .card(".stamp", .stamp(), note: "Approved by a person",
+            code: "card.effect(.stamp(\"checkmark.seal.fill\", .green), on: approvals)", title: "Pull request #42",
+            detail: "Review"),
+      .card(".trace", .trace, note: "All of it is done", code: "view.effect(.trace, on: syncs)", title: "Vault",
+            detail: "Synced"),
+    ]),
+    ("It didn't", [
+      .card(".failure", .failure, note: "The one to use: its edge stays until it has been read",
+            code: "view.effect(.failure, on: failures)"),
+      .card(".wiggle", .wiggle, note: "Not possible now", code: "row.effect(.wiggle, on: lockedTaps)",
+            title: "Archive is locked"),
+    ]),
+    ("Look here", [
+      .card(".pulse", .pulse, note: "The one to use", code: "view.effect(.pulse, on: highlights)"),
+      .card(".nudge", .nudge, note: "It goes on that way", code: "view.effect(.nudge, on: hints)",
+            title: "Swipe for more"),
+    ]),
+    ("It is here", [
+      .card(".wash", .wash, note: "The one to use", code: "view.effect(.wash, on: drops)"),
+      .card(".pop", .pop, note: "It changed in place", code: "view.effect(.pop, on: arrivals)"),
+      .button(".sparkle", .sparkle, note: "It was made for you",
+              code: "Button(\"Summarize\") { … }.effect(.sparkle, on: summaries)", title: "Summarize",
+              systemImage: "sparkles"),
+    ]),
+    ("It came in", [
+      .card(".receive", .receive(), note: "From another device",
+            code: "row.effect(.receive(\"arrow.down.circle.fill\"), on: downloads)", title: "Downloads",
+            detail: "3 files"),
+      EffectDemo(
+        name: ".float", effect: .float(), note: "One more was counted",
+        code: "Button(\"Like\") { … }.effect(.float(\"heart.fill\", .pink), on: likes)",
+        host: .buttons([
+          ("Like", "heart", .float("heart.fill", .pink), false), ("Star", "star", .float("star.fill", .yellow), false),
+          ("Add", "plus", .float(), false),
+        ])),
+    ]),
+    ("It left", [
+      EffectDemo(
+        name: ".send", effect: .send(), note: "To another device",
+        code: "Button(\"Send\") { … }.effect(.send(\"paperplane.fill\"), on: sent)",
+        host: .buttons([
+          ("Send", "paperplane", .send(), true), ("Push", "arrow.up", .send("arrow.up.circle.fill", .green), false),
+        ])),
+      .card(".poof", .poof, note: "For good", code: "list.effect(.poof, on: cleared)", title: "Drafts",
+            detail: "Cleared"),
+    ]),
+    ("Celebrate", [
+      .button(".burst", .burst, note: "A release, a first time", code: "Button(\"Publish\") { … }.effect(.burst, on: published)",
+              title: "Publish", systemImage: "checkmark.seal", primary: true),
+      .button(".fountain", .fountain(), note: "You earned it",
+              code: "view.effect(.fountain(\"star.fill\", .yellow), on: streak)", title: "Claim", systemImage: "trophy"),
+    ]),
   ]
 
   var body: some View {
     CatalogPage(page: .effects) {
-      section(
-        "Effects", note: "Apps report the event; the kit decides the look. Nothing plays in an inactive window.",
-        Self.feedback)
-      section(
-        "Flourishes",
-        note: "Bigger moments: pieces leave the view or land on it. They draw outside the view, so give it room; "
-          + "Reduce Motion keeps only a wash of their colour.",
-        Self.flourishes)
-      section("Light", note: "Drawn on or around the view's edge.", Self.light)
-      section("Moves", note: "The view itself moves; its layout doesn't.", Self.moves)
+      ForEach(Self.groups, id: \.0) { title, demos in
+        section(
+          title,
+          note: title == "It worked"
+            ? "Apps report the event; the kit decides the look. Some draw outside the view, so give it room; Reduce Motion "
+              + "keeps only a wash of colour or a still edge, and nothing plays in an inactive window." : nil,
+          demos)
+      }
       HoverEffectSection()
     }
     // Captures run in a background window, where effects never play.
     .transformEnvironment(\.kitWindowIsActive) { if cycling { $0 = true } }
     .task(id: cycling) {
       while cycling, !Task.isCancelled {
-        for demo in Self.feedback + Self.flourishes + Self.light + Self.moves {
+        for demo in Self.groups.flatMap(\.1) {
           for effect in demo.effects { bump(effect) }
         }
-        try? await Task.sleep(for: .seconds(1.6))
+        try? await Task.sleep(for: .seconds(1.8 * max(1, UserDefaults.standard.double(forKey: "KitSlowMotion"))))
       }
     }
   }
 
-  private func section(_ title: String, note: String, _ demos: [EffectDemo]) -> some View {
+  private func section(_ title: String, note: String?, _ demos: [EffectDemo]) -> some View {
     SpecimenSection(title, note: note) {
       SpecimenGrid(minWidth: 280) {
         ForEach(demos) { demo in
-          Specimen(demo.name, note: demo.note, padding: title == "Effects" ? 16 : 40, code: demo.code) {
+          Specimen(demo.name, note: demo.note, padding: 32, code: demo.code) {
             host(demo)
           }
         }
