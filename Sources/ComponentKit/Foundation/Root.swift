@@ -145,6 +145,8 @@ struct ContColorScheme: ViewModifier {
 public enum KitLaunchOptions {
   /// `-KitAppearsActive YES`: every window draws as focused (see `kitAppearsActive`).
   public static let appearsActive = UserDefaults.standard.bool(forKey: "KitAppearsActive")
+  /// `-KitSlowMotion 8`: the kit's animations take that many times as long, to look at one frame by frame; 1 without it.
+  public static let slowMotion = max(1, UserDefaults.standard.double(forKey: "KitSlowMotion"))
   /// `-KitShowsTooltip <title>`: the `kitHelp` tooltip with that title shows as its view appears, without a pointer
   /// over it (window captures, which can't hover).
   public static let shownTooltip = UserDefaults.standard.string(forKey: "KitShowsTooltip")

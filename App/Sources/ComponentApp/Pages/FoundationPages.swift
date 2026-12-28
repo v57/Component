@@ -337,6 +337,7 @@ struct MotionPage: View {
           }
         }
       }
+      PageChangeSpecimen()
       SpecimenSection("Transitions") {
         SpecimenGrid(minWidth: 280) {
           Specimen(".page", code: "Panel().transition(.page)") {

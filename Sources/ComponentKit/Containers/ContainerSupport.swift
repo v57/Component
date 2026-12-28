@@ -522,6 +522,7 @@ private struct ContToolButton: View {
           shape.fill(.kitFill)
         }
       }
+      .contPagePart(.tool) { EmptyView() }
       .contentShape(shape)
   }
 }

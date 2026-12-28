@@ -24,13 +24,27 @@ extension View {
   /// HStack { tools }.padding(.horizontal, 12).frame(height: 52).kitSurface(.floating, cornerRadius: KitMetrics.radiusCapsule)
   /// ```
   public func kitSurface(_ surface: Surface, cornerRadius: CGFloat? = nil) -> some View {
-    background { SurfaceShape(surface: surface, cornerRadius: cornerRadius ?? surface.defaultRadius) }
+    modifier(ContSurface(surface: surface, cornerRadius: cornerRadius ?? surface.defaultRadius))
   }
 
   /// A card: the content padded 6pt on the card ground with 12pt corners. Rounded views never touch, so give
   /// neighbouring cards an 8pt gap (`VStack(spacing: KitMetrics.gutter)`).
   public func kitCard(padding: CGFloat = KitMetrics.cardPadding) -> some View {
     self.padding(padding).kitSurface(.card)
+  }
+}
+
+/// A surface behind a view. A card takes part in the page change around it (`kitPageChange`).
+private struct ContSurface: ViewModifier {
+  let surface: Surface
+  let cornerRadius: CGFloat
+
+  func body(content: Content) -> some View {
+    if surface == .card {
+      content.contPagePart(.card) { SurfaceShape(surface: surface, cornerRadius: cornerRadius) }
+    } else {
+      content.background { SurfaceShape(surface: surface, cornerRadius: cornerRadius) }
+    }
   }
 }
 

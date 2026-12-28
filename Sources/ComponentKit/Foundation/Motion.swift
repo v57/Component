@@ -2,14 +2,19 @@ import SwiftUI
 
 extension Animation {
   /// The one animation every app uses: selection, pages, icons, text (`.smooth(duration: 0.25)`).
-  public static let kit = Animation.smooth(duration: 0.25)
+  public static let kit = Animation.smooth(duration: 0.25).kitSlowed
   /// Press, hover, labels.
-  public static let kitFast = Animation.smooth(duration: 0.15)
+  public static let kitFast = Animation.smooth(duration: 0.15).kitSlowed
   /// Windows, sheets, the sidebar.
-  public static let kitSlow = Animation.smooth(duration: 0.35)
+  public static let kitSlow = Animation.smooth(duration: 0.35).kitSlowed
   /// Things that land with a bounce: an inserted row, a toast rising, the folder that takes a dropped row. The dropped
   /// row itself settles into its place with `.kit`.
-  public static let kitSpring = Animation.spring(response: 0.35, dampingFraction: 0.68)
+  public static let kitSpring = Animation.spring(response: 0.35, dampingFraction: 0.68).kitSlowed
+
+  /// Under `-KitSlowMotion`, that many times as long.
+  var kitSlowed: Animation {
+    KitLaunchOptions.slowMotion > 1 ? speed(1 / KitLaunchOptions.slowMotion) : self
+  }
 }
 
 extension AnyTransition {

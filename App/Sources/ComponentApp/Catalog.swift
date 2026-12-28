@@ -282,9 +282,7 @@ struct CatalogView: View {
       // the split view would build the column again on every page, its toolbar too.
       // iOS: the detail's own stack, as an app's (a split view's detail has none): a list's rows push on iPhone.
       CatalogDetailStack {
-        ZStack {
-          PageContent(page: model.page).id(model.page)
-        }
+        PageContent(page: model.page).kitPageChange(model.page)
       }
       .environment(\.kitIdiom, model.idiom ?? platformIdiom)
       .modifier(InactiveOverride(isOn: model.inactiveWindow))
@@ -295,6 +293,9 @@ struct CatalogView: View {
       }
       .kitSidebarToggle(columnVisibility: $columns)
     }
+    #if DEBUG && os(macOS)
+      .modifier(DebugHook(model: model, search: $search, columns: $columns))
+    #endif
     .onChange(of: model.page) { compactColumn = .detail }
     .onAppear {
       if model.hidesSidebar { columns = .detailOnly }

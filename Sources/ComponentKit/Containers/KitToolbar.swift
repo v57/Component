@@ -27,10 +27,13 @@ public struct ToolbarSlot {
   var priority: Int?
   var content: () -> AnyView
   var menu: (() -> AnyView)?
+  /// Its tools are found one by one on the next page (a `ToolGroup`); anything else moves whole.
+  var isGroup: Bool
 
   /// A slot that never folds (the primary action, a search field that must stay).
   public init<Content: View>(@ViewBuilder _ content: @escaping () -> Content) {
     self.content = { AnyView(content()) }
+    isGroup = Content.self is any ContToolGroupView.Type
   }
 
   /// A slot that folds into the "…" menu as `menu` when the toolbar runs out of room, lowest priority first.
@@ -39,6 +42,7 @@ public struct ToolbarSlot {
   ) {
     self.priority = priority
     self.content = { AnyView(content()) }
+    isGroup = Content.self is any ContToolGroupView.Type
     self.menu = { AnyView(menu()) }
   }
 }
@@ -960,6 +964,7 @@ private struct ContToolbarTools: View {
         .allowsHitTesting(false)
         // A tool's popover, sheet or menu presents from the visible tools only, not from every hidden copy.
         .environment(\.contMeasuringCopy, true)
+        .environment(\.contPage, nil)
       }
   }
 }
@@ -974,7 +979,11 @@ private struct ContToolbarStep: View {
   var body: some View {
     HStack(spacing: KitMetrics.gutter) {
       ForEach(slots.indices.filter { !step.folded.contains($0) }, id: \.self) { index in
-        slots[index].content()
+        if slots[index].isGroup || measuring {
+          slots[index].content()
+        } else {
+          ContToolbarSlotPart(slot: slots[index])
+        }
       }
       if !step.folded.isEmpty {
         if measuring {
@@ -992,6 +1001,18 @@ private struct ContToolbarStep: View {
     .fixedSize()
   }
 }
+
+/// A slot that is no tool group (a segmented control, a search field, the primary button), whole in a page change.
+private struct ContToolbarSlotPart: View {
+  let slot: ToolbarSlot
+  var body: some View {
+    slot.content().contPagePart(.tool, name: { [slot] in .label(ContToolNames.names(in: slot.content()).joined(separator: "|")) }) { EmptyView() }
+  }
+}
+
+/// A `ToolGroup`, whatever it holds.
+protocol ContToolGroupView {}
+extension ToolGroup: ContToolGroupView {}
 
 // MARK: - Window dragging
 

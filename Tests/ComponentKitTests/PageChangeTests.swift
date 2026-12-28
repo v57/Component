@@ -1,0 +1,141 @@
+import SwiftUI
+import Testing
+
+@testable import ComponentKit
+
+@Suite("Page change")
+struct PageChangeTests {
+  private let bounds = CGRect(x: 0, y: 0, width: 600, height: 800)
+
+  private func card(_ name: String?, _ y: CGFloat, _ height: CGFloat, x: CGFloat = 0, width: CGFloat = 600) -> ContPagePart {
+    ContPagePart(id: UUID(), kind: .card, name: name.map { .title(Text($0)) }, frame: CGRect(x: x, y: y, width: width, height: height))
+  }
+
+  private func tool(_ name: String?, _ x: CGFloat, _ width: CGFloat = 30) -> ContPagePart {
+    ContPagePart(id: UUID(), kind: .tool, name: name.map { .label($0) }, frame: CGRect(x: x, y: 10, width: width, height: 30))
+  }
+
+  @Test("The same card slides from where it was")
+  func sameCard() {
+    let old = [card("A", 0, 100), card("B", 110, 80)]
+    let new = [card("B", 0, 120)]
+    let moves = ContPagePlan.moves(from: old, to: new, in: bounds)
+    #expect(moves.arriving[new[0].id]?.offset == CGSize(width: 0, height: 110))
+    #expect(moves.arriving[new[0].id]?.growth == CGSize(width: 0, height: -40))
+    #expect(moves.leaving[old[1].id]?.offset == CGSize(width: 0, height: -110))
+  }
+
+  @Test("A card that went is closed by the one below it")
+  func closes() {
+    let old = [card("A", 0, 100), card("B", 110, 80)]
+    let new = [card("B", 0, 80)]
+    let moves = ContPagePlan.moves(from: old, to: new, in: bounds)
+    #expect(moves.arriving[new[0].id]?.closes == [old[0].frame])
+    #expect(moves.leaving[old[0].id]?.fades == true)
+  }
+
+  @Test("A new card is opened by the one below it moving down")
+  func opens() {
+    let old = [card("B", 0, 80)]
+    let new = [card("A", 0, 100), card("B", 110, 80)]
+    let moves = ContPagePlan.moves(from: old, to: new, in: bounds)
+    // Its lower edge starts a gap above the opener's old place.
+    #expect(moves.arriving[new[0].id]?.growth == CGSize(width: 0, height: -110))
+    #expect(moves.arriving[new[0].id]?.fades == false)
+  }
+
+  @Test("A new last card follows the one above it")
+  func follows() {
+    let old = [card("A", 0, 100), card("B", 110, 80)]
+    let new = [card("B", 0, 80), card("C", 200, 50)]
+    let moves = ContPagePlan.moves(from: old, to: new, in: bounds)
+    #expect(moves.arriving[new[1].id] == ContPageMove(offset: CGSize(width: 0, height: 110), fades: true))
+  }
+
+  @Test("Different cards in one column reshape into each other, never crossing")
+  func reshapes() {
+    let old = [card("A", 0, 100), card("B", 110, 300)]
+    let new = [card("C", 0, 200), card("D", 210, 100)]
+    let moves = ContPagePlan.moves(from: old, to: new, in: bounds)
+    #expect(moves.arriving[new[0].id]?.growth.height == -100)
+    #expect(moves.arriving[new[1].id]?.offset.height == -100)
+  }
+
+  @Test("Cards in different columns don't become each other")
+  func columns() {
+    let old = [card(nil, 0, 100, x: 0, width: 290)]
+    let new = [card(nil, 0, 100, x: 310, width: 290)]
+    let moves = ContPagePlan.moves(from: old, to: new, in: bounds)
+    #expect(moves.arriving[new[0].id]?.fades == true)
+    #expect(moves.leaving[old[0].id]?.fades == true)
+  }
+
+  @Test("A card out of view takes no part")
+  func outOfView() {
+    let old = [card("A", 900, 100)]
+    let new = [card("A", 0, 100)]
+    #expect(ContPagePlan.moves(from: old, to: new, in: bounds).arriving[new[0].id]?.fades == true)
+  }
+
+  @Test("Tools that stay move in their order, a new one rides with its neighbour")
+  func tools() {
+    let old = [tool("Fetch", 400), tool("Share", 440)]
+    let new = [tool("Share", 360), tool("Print", 400)]
+    let moves = ContPagePlan.moves(from: old, to: new, in: bounds)
+    #expect(moves.arriving[new[0].id]?.offset.width == 80)
+    #expect(moves.arriving[new[1].id] == ContPageMove(offset: CGSize(width: 80, height: 0), fades: true))
+    #expect(moves.leaving[old[0].id]?.offset.width == -80)
+  }
+
+  @Test("A field without a counterpart is drawn open from the side the tools leave it")
+  func fields() {
+    var field = tool("Search", 200, 180)
+    field.isField = true
+    let old = [tool("Back", 350), tool("Share", 400)]
+    let new = [tool("Back", 160), field, tool("Share", 400)]
+    let moves = ContPagePlan.moves(from: old, to: new, in: bounds)
+    #expect(moves.arriving[field.id] == ContPageMove(cut: (leading: 180, trailing: 0)))
+  }
+
+  @MainActor @Test("A group's tools are named by their labels, whatever stands around them")
+  func toolNames() {
+    let shows = true
+    let group = ToolGroup {
+      Button("Share", systemImage: "square.and.arrow.up") {}
+      if shows { Button("Edit", systemImage: "pencil") {}.disabled(true) }
+      ToolSeparator()
+      Button { } label: { Text(verbatim: "Go") }
+    }
+    let names = ContToolNames.names(in: group.content)
+    #expect(names.count == 3)
+    #expect(names.first?.contains("Share") == true)
+    #expect(names[1].contains("Edit"))
+    #expect(names.last == "Go")
+    #expect(ContToolNames.names(in: AnyView(group)) == names)
+    let start = ContinuousClock.now
+    for _ in 0..<100 { _ = ContToolNames.names(in: group.content) }
+    print("names: \((ContinuousClock.now - start) / 100) a group")
+  }
+
+  @Test("A group is found again by one of its tools")
+  func grounds() {
+    func ground(_ x: CGFloat, _ width: CGFloat) -> ContPagePart {
+      ContPagePart(id: UUID(), kind: .toolGround, frame: CGRect(x: x, y: 8, width: width, height: 34))
+    }
+    let old = [ground(396, 78), tool("Share", 400), tool("Edit", 440)]
+    let new = [ground(296, 38), tool("Share", 300), ground(346, 128), tool("Filter", 350)]
+    let moves = ContPagePlan.moves(from: old, to: new, in: bounds)
+    #expect(moves.arriving[new[0].id] == ContPageMove(offset: CGSize(width: 100, height: 0), growth: CGSize(width: 40, height: 0)))
+    #expect(moves.arriving[new[2].id]?.fades == true)
+  }
+
+  @Test("A page of many cards is planned quickly")
+  func many() {
+    let old = (0..<60).map { card("\($0)", CGFloat($0) * 13, 10) }
+    let new = (0..<60).map { card("\($0 + 5)", CGFloat($0) * 13, 10) }
+    let start = ContinuousClock.now
+    let moves = ContPagePlan.moves(from: old, to: new, in: bounds)
+    #expect(moves.arriving.count == 60)
+    #expect(ContinuousClock.now - start < .milliseconds(60))
+  }
+}

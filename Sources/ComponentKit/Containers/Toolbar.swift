@@ -391,7 +391,9 @@ public struct ToolGroup<Content: View>: View {
       .menuIndicator(.hidden)
       .padding(.horizontal, idiom.size(3, touch: 4))
       .frame(height: ContMetrics.toolGroupHeight(idiom))
-      .kitSurface(.card, cornerRadius: ContMetrics.toolGroupRadius(idiom))
+      .contPagePart(.toolGround, tools: { [content] in ContToolNames.names(in: content) }) {
+        SurfaceShape(surface: .card, cornerRadius: ContMetrics.toolGroupRadius(idiom))
+      }
       .fixedSize()
   }
 }

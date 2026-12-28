@@ -286,7 +286,7 @@ public struct KitSection<Icon: View, Meta: View, Content: View, Accessory: View>
       .clipped()
     }
     // Stuck whole (`.kitSticky`), the card floats: opaque, with the float shadow.
-    .background { ContStickyCardGround(cornerRadius: radius) }
+    .contPagePart(.card, name: { [title] in .title(title) }) { ContStickyCardGround(cornerRadius: radius) }
     .kitHover { isHovered = $0 }
   }
 

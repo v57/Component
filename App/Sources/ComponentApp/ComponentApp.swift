@@ -119,6 +119,8 @@ final class CatalogModel {
   var pageOffset: CGFloat = 0
   /// The specimen the Apple TV page focuses first (`--focus <name>`), for captures of each focus state.
   var focus: String?
+  /// A specimen's step asked for by the debug hook, and how many so far.
+  var demo: (name: String, step: Int)?
 
   init() {
     #if DEBUG
