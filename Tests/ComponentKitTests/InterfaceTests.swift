@@ -6,8 +6,32 @@ import Testing
 
 /// The user's choices for sounds and animations (`KitInterface`).
 @MainActor
-struct InterfaceTests {
-  private func defaults() throws -> UserDefaults { try #require(UserDefaults(suiteName: "InterfaceTests-\(UUID().uuidString)")) }
+final class InterfaceTests {
+  /// A path, so the file is in the temporary folder and not among the user's settings.
+  private let suite = FileManager.default.temporaryDirectory.appendingPathComponent("InterfaceTests-\(UUID().uuidString)").path
+
+  private func defaults() throws -> UserDefaults { try #require(UserDefaults(suiteName: suite)) }
+
+  deinit { UserDefaults.standard.removePersistentDomain(forName: suite) }
+
+  /// What a launch argument says counts for that run: reading it stores nothing.
+  @Test func aLaunchArgumentIsNotStored() throws {
+    let first = try defaults()
+    first.set(false, forKey: "KitAnimations")
+    first.set("felt", forKey: "KitSoundPack")
+    let defaults = try #require(CountedDefaults(suiteName: suite))
+    let interface = KitInterface(defaults: defaults)
+    #expect(!interface.animates && interface.soundPack == .felt)
+    #expect(defaults.writes == 0)
+    interface.animates = true
+    #expect(defaults.writes == 1)
+  }
+
+  private final class CountedDefaults: UserDefaults {
+    var writes = 0
+    override func set(_ value: Any?, forKey key: String) { writes += 1; super.set(value, forKey: key) }
+    override func set(_ value: Bool, forKey key: String) { set(value as Any?, forKey: key) }
+  }
 
   @Test func startsWithGlassAtMoments() throws {
     let interface = KitInterface(defaults: try defaults())

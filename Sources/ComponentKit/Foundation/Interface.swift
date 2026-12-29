@@ -51,6 +51,8 @@ public final class KitInterface {
 
   @ObservationIgnored private let defaults: UserDefaults
   @ObservationIgnored private var isFollowing = false
+  /// While the stored choices are read: a launch argument (`-KitAnimations NO`) counts for its run and isn't stored.
+  @ObservationIgnored private var isReading = true
   @ObservationIgnored private var unsaid: Set<Choice> = []
   @ObservationIgnored private var saying: Task<Void, Never>?
 
@@ -67,6 +69,7 @@ public final class KitInterface {
       }
       if defaults.object(forKey: Choice.animations.key) != nil { animates = defaults.bool(forKey: Choice.animations.key) }
     }
+    isReading = false
     followAnimates()
   }
 
@@ -78,6 +81,7 @@ public final class KitInterface {
   }
 
   private func changed(_ choice: Choice) {
+    guard !isReading else { return }
     switch choice {
     case .sounds: defaults.set(playsSounds, forKey: choice.key)
     case .soundPack: defaults.set(soundPackID, forKey: choice.key)
