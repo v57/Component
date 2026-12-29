@@ -210,6 +210,13 @@ struct PageChangeTests {
       return nil
     }
 
+    /// Past the time in which a page that just came on screen is changed at once, counted from its first frame.
+    private func arrive(_ window: NSWindow) async throws {
+      window.contentView?.layoutSubtreeIfNeeded()
+      window.displayIfNeeded()
+      for _ in 0..<2 { try await Task.sleep(for: .milliseconds(450)) }
+    }
+
     private func show(_ probe: PageProbe) -> NSWindow { show(ProbeWindow(probe: probe)) }
 
     private func show(_ view: some View) -> NSWindow {
@@ -228,12 +235,13 @@ struct PageChangeTests {
       let probe = PageProbe()
       let window = show(probe)
       defer { window.orderOut(nil) }
-      try await Task.sleep(for: .milliseconds(600))
+      try await arrive(window)
       probe.id = "second"
-      try await Task.sleep(for: .milliseconds(60))
-      #expect(probe.gone.isEmpty)
-      for _ in 0..<200 where probe.gone.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+      let start = ContinuousClock.now
+      for _ in 0..<800 where probe.gone.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
       #expect(probe.gone == ["first"])
+      // Timed, not looked at once: a busy Mac can sleep through the whole change.
+      #expect(ContinuousClock.now - start > .milliseconds(150))
       // Each page kept its own data to the end.
       #expect(Set(probe.drawn.values) == [["first"], ["second"]])
     }
@@ -298,7 +306,7 @@ struct PageChangeTests {
       .environment(\.kitAppearsActive, true)
       let window = show(view)
       defer { window.orderOut(nil) }
-      try await Task.sleep(for: .milliseconds(600))
+      try await arrive(window)
       probe.id = "second"
       var samples: [(card: CGFloat, drawn: CGFloat)] = []
       for _ in 0..<100 {
@@ -318,7 +326,7 @@ struct PageChangeTests {
       let probe = PageProbe()
       let window = show(probe)
       defer { window.orderOut(nil) }
-      try await Task.sleep(for: .milliseconds(600))
+      try await arrive(window)
       probe.id = "second"
       try await Task.sleep(for: .milliseconds(100))
       #expect(probe.filledWithAnimation["second"] == false)

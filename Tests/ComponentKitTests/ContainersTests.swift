@@ -628,7 +628,7 @@ private let tree = [
   #expect(state.target == 1)
   // Off the list: the rows slide back.
   state.leave("rows", at: CGPoint(x: 10, y: 120))
-  try? await Task.sleep(for: .milliseconds(200))
+  for _ in 0..<40 where state.target != nil { try? await Task.sleep(for: .milliseconds(50)) }
   #expect(state.target == nil)
   state.end()
 }
