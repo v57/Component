@@ -28,11 +28,18 @@ import SwiftUI
     var glides = true
     /// The card the selected row is in (or was, before its section closed).
     var holder: AnyHashable?
+    /// The selection's plate on its way from one card to another: every card draws its part of it.
+    var passage: ContPlatePassage?
+    /// The button is down on a row that wears the selection already.
+    var isCarried = false
+    /// The rows say where they are: only while the pointer moves with the button down.
+    var isTracking = false
   }
 
   var select: @MainActor (AnyHashable) -> Void = { _ in }
   var namespace: Namespace.ID?
   private var heldValue: AnyHashable?
+  private var syncedValue: AnyHashable?
   /// The container's double-click (and Return) action on a row's value.
   var primaryAction: (@MainActor (AnyHashable) -> Void)?
   /// A click with modifiers on a row (or ⇧ with an arrow key), in a container that selects several.
@@ -50,6 +57,15 @@ import SwiftUI
   var shownRow: (value: AnyHashable, frame: CGRect)?
   /// The part of the scroll view the rows show in (its bounds without the title bar and bottom bar).
   var viewport: CGRect = .null
+  /// The same part of it in the window's space.
+  var bounds: CGRect = .null
+  /// The row a press has carried the selection to (`ContCarry`): nothing has opened yet.
+  private var carried: AnyHashable?
+  private var frames: [AnyHashable: CGRect] = [:]
+  private var pointer: CGPoint?
+  /// The press was taken back: the click it ends with does nothing.
+  private var isMuted = false
+  private var hasOpened = false
 
   /// Whether `value`'s row is laid out wholly inside the viewport, so revealing it would not move anything.
   func isShown(_ value: AnyHashable) -> Bool {
@@ -62,9 +78,92 @@ import SwiftUI
 
   var glides: Bool { shared.glides }
 
-  /// Where the plate was last drawn (`ContSelectionPlate`), and how the last one came.
+  /// Where the plate was last drawn (`ContSelectionPlate`).
   var trace: ContPlateTrace?
-  var lastFlight: ContPlateFlight?
+  var passage: ContPlatePassage? { shared.passage }
+  var isCarried: Bool { shared.isCarried }
+  var isTracking: Bool { shared.isTracking }
+
+  /// Sends the plate over the cards between two rows, and forgets it once it has arrived.
+  func pass(_ passage: ContPlatePassage?) {
+    guard passage != nil || shared.passage != nil else { return }
+    shared.passage = passage
+    guard let passage else { return }
+    Task {
+      await kitSleep(for: .seconds(ContPlateFlight.duration * KitLaunchOptions.slowMotion + 0.05))
+      if shared.passage?.id == passage.id { shared.passage = nil }
+    }
+  }
+
+  // MARK: The press carries the selection
+
+  /// `row` is pressed: the selection leaves for it, and it opens when the button goes up.
+  func press(_ row: AnyHashable) {
+    isMuted = false
+    guard ContCarry.isPlain, (values?.count ?? 1) == 1, let home = value, home != row else { return }
+    hasOpened = false
+    carry(to: row)
+    ContCarry.begin { [weak self] point in
+      guard let self else { return }
+      pointer = point
+      if isTracking { follow(home: home) } else { shared.isTracking = true }
+    } ended: { [weak self] opens in
+      guard let self else { return }
+      let target = opens && carried != home ? carried : nil
+      isMuted = target == nil
+      // The click comes with this event, after it: what it doesn't open (the pointer went on to another row) opens now.
+      DispatchQueue.main.async {
+        if let target, !self.hasOpened { self.select(target) }
+        self.settle(target)
+      }
+      if target == nil { carry(to: home) }
+    }
+  }
+
+  /// A click on `row`: it opens, unless the press was taken back.
+  func open(_ row: AnyHashable) {
+    hasOpened = true
+    if !isMuted { select(row) }
+  }
+
+  func measure(_ row: AnyHashable, _ frame: CGRect) { frames[row] = frame }
+
+  private func follow(home: AnyHashable) {
+    guard let pointer, !frames.isEmpty else { return }
+    let isInside = bounds.isNull || bounds.contains(pointer)
+    carry(to: isInside ? frames.first { $0.value.contains(pointer) }?.key ?? home : home)
+  }
+
+  private func carry(to row: AnyHashable) {
+    guard (carried ?? value) != row else { return }
+    carried = row
+    withKitAnimation {
+      shared.isCarried = row != value
+      sync()
+    }
+  }
+
+  /// After the click: the container has the new selection by now, or in a moment; if it never takes it, the selection
+  /// goes home.
+  private func settle(_ target: AnyHashable?) {
+    pointer = nil
+    frames = [:]
+    if shared.isTracking { shared.isTracking = false }
+    guard let target else { return drop() }
+    Task {
+      await kitSleep(for: .milliseconds(80))
+      if carried == target { drop() }
+    }
+  }
+
+  private func drop() {
+    guard carried != nil else { return }
+    carried = nil
+    withKitAnimation {
+      shared.isCarried = false
+      sync()
+    }
+  }
 
   func leaveTrace(card: AnyHashable?, frame: CGRect, top: CGFloat, bottom: CGFloat) {
     let start = trace?.card == card ? trace : nil
@@ -125,8 +224,13 @@ import SwiftUI
 
   /// Moves the rows to the configured selection and focus: only rows whose state changed redraw.
   func sync() {
-    if heldValue != value {
-      heldValue = value
+    if syncedValue != value {
+      syncedValue = value
+      carried = nil
+      if shared.isCarried { shared.isCarried = false }
+    }
+    if heldValue != carried ?? value {
+      heldValue = carried ?? value
       // Until the new row says where it is.
       hold(in: nil)
     }
@@ -140,7 +244,24 @@ import SwiftUI
   }
 
   private func isSelectedNow(_ row: AnyHashable) -> Bool {
-    values?.contains(row) ?? (value == row)
+    if let carried { return carried == row }
+    return    values?.contains(row) ?? (value == row)
+  }
+}
+
+/// Tells a container's selection which part of it shows its rows.
+struct ContRowsViewport: ViewModifier {
+  let selection: ContSidebarSelection
+
+  func body(content: Content) -> some View {
+    content.onGeometryChange(for: [CGRect].self) { proxy in
+      let (insets, frame) = (proxy.safeAreaInsets, proxy.frame(in: .global))
+      let shown = CGRect(
+        x: 0, y: insets.top, width: proxy.size.width, height: max(proxy.size.height - insets.top - insets.bottom, 0))
+      return [shown, shown.offsetBy(dx: frame.minX, dy: frame.minY)]
+    } action: { [selection] in
+      (selection.viewport, selection.bounds) = ($0[0], $0[1])
+    }
   }
 }
 
@@ -515,13 +636,7 @@ public struct KitSidebar<Content: View, BottomBar: View>: View {
     // The bottom bar's inset asks for the smallest size first, which a scroll view answers by laying out every row.
     .contFillsProposal()
     // The part the rows show in, under the title bar and above the bottom bar (both safe area here).
-    .onGeometryChange(for: CGRect.self) { proxy in
-      let insets = proxy.safeAreaInsets
-      return CGRect(
-        x: 0, y: insets.top, width: proxy.size.width, height: max(proxy.size.height - insets.top - insets.bottom, 0))
-    } action: { [rowSelection] in
-      rowSelection.viewport = $0
-    }
+    .modifier(ContRowsViewport(selection: rowSelection))
     // Stuck sections stack under the title bar and over the bottom bar; a stuck title scrolls to its section.
     // The bottom bar keeps its own gap above its cards.
     .contStickyHost(
@@ -1347,6 +1462,7 @@ public struct SidebarRow<Icon: View, Trailing: View>: View {
   }
 
   private var rowValue: AnyHashable? { value ?? tag }
+  private var tileHue: Hue? { (icon as? RowTile)?.hue }
   private var compact: Bool { (style == .plain || density == .compact) && !idiom.isTouch }
   /// The row's own disclosure, or the one its `KitOutline` node gives it.
   private var disclosure: ContRowDisclosure? {
@@ -1481,6 +1597,7 @@ public struct SidebarRow<Icon: View, Trailing: View>: View {
         trailing: idiom.size(6, touch: 10)))
     .frame(minHeight: compact ? 24 : KitMetrics.row(idiom))
     .background { background(isSelected: isSelected, isEmphasized: isEmphasized, isRenaming: isRenaming) }
+    .modifier(ContRowArrival(cornerRadius: ContMetrics.rowRadius(idiom, compact: compact), isSelected: isSelected))
     .contentShape(Rectangle())
     .animation(.kit, value: progress == nil)
     // Only a row that does something takes the tap: one that doesn't (the label of a `NavigationLink`, a row in a
@@ -1491,13 +1608,23 @@ public struct SidebarRow<Icon: View, Trailing: View>: View {
         if let action {
           action()
         } else if let rowValue {
-          selection?.select(rowValue)
+          selection?.open(rowValue)
         } else if let disclosure, disclosure.isExpanded != nil {
           // A group that selects nothing (a folder of projects in a `KitOutline`) opens and closes (⌥: with all inside).
           disclosure.toggle()
         }
       })
-    .contTapPress(!isRenaming && (action != nil || (rowValue != nil && selection != nil)))
+    .contTapPress(!isRenaming && (action != nil || (rowValue != nil && selection != nil))) { isPressed in
+      guard isPressed, action == nil, idiom == .mac, let rowValue else { return ContCarry.release() }
+      selection?.press(rowValue)
+    }
+    .background {
+      if selection?.isTracking == true, action == nil, let rowValue {
+        Color.clear.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [selection] frame in
+          selection?.measure(rowValue, frame)
+        }
+      }
+    }
     // Alongside the single tap, so selecting doesn't wait for a second click.
     .simultaneousGesture(
       TapGesture(count: 2).onEnded {
@@ -1535,7 +1662,8 @@ public struct SidebarRow<Icon: View, Trailing: View>: View {
         SurfaceShape(surface: .raised, cornerRadius: radius).opacity(isActive ? 1 : 0.6)
       }
       if isSelected {
-        ContSelectionPlate(selection: selection, value: rowValue, cornerRadius: radius, isEmphasized: isEmphasized)
+        ContSelectionPlate(
+          selection: selection, value: rowValue, cornerRadius: radius, isEmphasized: isEmphasized, hue: tileHue)
       }
     }
   }

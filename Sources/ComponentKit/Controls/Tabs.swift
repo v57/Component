@@ -81,6 +81,7 @@ public struct KitTabStrip<ID: Hashable>: View {
   @State private var list = UUID()
   @State private var keys = CtlTabKeys.Handler()
   @State private var actions = CtlTabActions<ID>()
+  @State private var carried = ContCarried<ID>()
 
   /// A tab strip; `onMove` lets the tabs reorder by dragging (it takes `.onMove`'s arguments, so
   /// `tabs.move(fromOffsets:toOffset:)` fits).
@@ -144,21 +145,27 @@ public struct KitTabStrip<ID: Hashable>: View {
     .padding([.horizontal, .bottom], KitMetrics.gutter)
     .focusEffectDisabled()
     .modifier(CtlTabKeys(handler: keys.configured { moveFocus($0) }))
-    .animation(.kit, value: selection)
+    .animation(.kitGlide, value: carried.value ?? selection)
   }
 
   private var row: some View {
     let actions = actions.configured(
-      select: { id in withKitAnimation { selection = id } }, close: onClose, menu: menu,
-      doubleClick: onDoubleClick, move: onMove)
+      select: { id in if carried.opens() { withAnimation(.kitGlide) { selection = id } } }, close: onClose, menu: menu,
+      doubleClick: onDoubleClick, move: onMove
+    ) { id in
+      guard let id, idiom == .mac else { return ContCarry.release() }
+      carried.press(id, selected: selection) { id in withAnimation(.kitGlide) { selection = id } }
+    }
+    let shown = carried.value ?? selection
     return HStack(spacing: idiom.size(4, touch: 6)) {
       ForEach(Array((tabs.count > 1 ? tabs : []).enumerated()), id: \.element.id) { index, tab in
         CtlTabView(
-          tab: tab, isSelected: tab.id == selection, isFocused: focus == tab.id, namespace: namespace,
+          tab: tab, isSelected: tab.id == shown, isFocused: focus == tab.id, namespace: namespace,
           actions: actions, closes: onClose != nil
         )
         .equatable()
         .focused($focus, equals: tab.id)
+        .contCarryFrame(tab.id, carried)
         .modifier(
           CtlTabExtras(id: tab.id, actions: actions, hasMenu: menu != nil, hasDoubleClick: onDoubleClick != nil))
         .modifier(
@@ -216,11 +223,14 @@ private struct CtlTabKeys: ViewModifier {
   var menu: ((ID) -> AnyView)?
   var doubleClick: ((ID) -> Void)?
   var move: ((IndexSet, Int) -> Void)?
+  /// A tab is pressed (`nil`: let go).
+  var press: (ID?) -> Void = { _ in }
 
   func configured(
     select: @escaping (ID) -> Void, close: ((ID) -> Void)?, menu: ((ID) -> AnyView)?,
-    doubleClick: ((ID) -> Void)?, move: ((IndexSet, Int) -> Void)?
+    doubleClick: ((ID) -> Void)?, move: ((IndexSet, Int) -> Void)?, press: @escaping (ID?) -> Void
   ) -> Self {
+    self.press = press
     self.select = select
     self.close = close
     self.menu = menu
@@ -317,6 +327,7 @@ struct CtlTabView<ID: Hashable>: View, Equatable {
           .truncationMode(.tail)
         }
         .frame(maxHeight: .infinity)
+        .modifier(CtlPressReport { [actions, id = tab.id] in actions.press($0 ? id : nil) })
       }
       .buttonStyle(CtlPressStyle())
       .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -362,6 +373,14 @@ struct CtlTabView<ID: Hashable>: View, Equatable {
     }
     .frame(width: size, height: size)
   }
+}
+
+/// Says when the button round it is pressed, and let go.
+struct CtlPressReport: ViewModifier {
+  let press: (Bool) -> Void
+  @Environment(\.ctlIsPressed) private var isPressed
+
+  func body(content: Content) -> some View { content.onChange(of: isPressed) { _, isPressed in press(isPressed) } }
 }
 
 struct CtlTabCloseButton: View {

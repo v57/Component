@@ -155,6 +155,7 @@ public struct KitList<Content: View>: View {
           scroll: { value, anchor in proxy.scrollTo(ContRowScrollID(value: value), anchor: anchor) }, clicks: clicks,
           extend: multi.map { clicks.extend(in: $0) })))
     .modifier(ContListTapFocus(focused: $focused, selection: selection))
+    .modifier(ContRowsViewport(selection: rowSelection))
     .modifier(
       ContSelectionSync(
         selection: rowSelection.configured(

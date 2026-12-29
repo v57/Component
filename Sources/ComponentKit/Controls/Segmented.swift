@@ -124,6 +124,7 @@ public struct KitSegmented<Value: Hashable>: View {
   @Environment(\.kitSegmentedStyle) private var style
   @Environment(\.kitIdiom) private var idiom
   @FocusState private var focus: Value?
+  @State private var carried = ContCarried<Value>()
   @Namespace private var namespace
 
   /// A segmented control over `segments`.
@@ -145,17 +146,23 @@ public struct KitSegmented<Value: Hashable>: View {
 
   public var body: some View {
     let metrics = CtlSegmentMetrics(style: style, idiom: idiom)
+    let shown = carried.value ?? selection
     HStack(spacing: 0) {
       ForEach(segments) { segment in
         Button {
-          withKitAnimation { selection = segment.value }
+          if carried.opens() { withAnimation(.kitGlide) { selection = segment.value } }
         } label: {
           CtlSegmentLabel(
-            segment: segment, isSelected: segment.value == selection, isFocused: focus == segment.value,
-            metrics: metrics, namespace: namespace)
+            segment: segment, isSelected: segment.value == shown, isFocused: focus == segment.value,
+            metrics: metrics, namespace: namespace
+          ) { isPressed in
+            guard isPressed, idiom == .mac else { return ContCarry.release() }
+            carried.press(segment.value, selected: selection) { value in withAnimation(.kitGlide) { selection = value } }
+          }
         }
         .buttonStyle(CtlPressStyle())
         .disabled(!segment.isEnabled)
+        .modifier(CtlCarryFrame(value: segment.value, carried: carried, isOn: segment.isEnabled))
         .focused($focus, equals: segment.value)
         .accessibilityAddTraits(segment.value == selection ? .isSelected : [])
       }
@@ -167,7 +174,7 @@ public struct KitSegmented<Value: Hashable>: View {
     .focusEffectDisabled()
     .onKeyPress(.leftArrow) { moveFocus(-1) }
     .onKeyPress(.rightArrow) { moveFocus(1) }
-    .animation(.kit, value: selection)
+    .animation(.kitGlide, value: shown)
     .accessibilityElement(children: .contain)
   }
 
@@ -241,6 +248,17 @@ struct CtlSegmentMetrics {
   }
 }
 
+/// `contCarryFrame` for what can be chosen.
+struct CtlCarryFrame<Value: Hashable>: ViewModifier {
+  let value: Value
+  let carried: ContCarried<Value>
+  let isOn: Bool
+
+  func body(content: Content) -> some View {
+    if isOn { content.contCarryFrame(value, carried) } else { content }
+  }
+}
+
 /// A segment: the title (and icon, count) on its card. Selected is the raised card (it glides between segments);
 /// hovered, focused or pressed is the half-strength card (Hover A, focus C); pressing settles it.
 struct CtlSegmentLabel<Value: Hashable>: View {
@@ -249,6 +267,7 @@ struct CtlSegmentLabel<Value: Hashable>: View {
   let isFocused: Bool
   let metrics: CtlSegmentMetrics
   let namespace: Namespace.ID
+  let press: (Bool) -> Void
   @Environment(\.ctlIsPressed) private var isPressed
   @Environment(\.isEnabled) private var isEnabled
   @Environment(\.kitToolbarIconOnly) private var toolbarIconOnly
@@ -305,6 +324,7 @@ struct CtlSegmentLabel<Value: Hashable>: View {
     .accessibilityLabel(segment.label)
     .animation(.kitFast, value: isLit)
     .animation(.kitFast, value: isPressed)
+    .onChange(of: isPressed) { _, isPressed in press(isPressed) }
   }
 
   private var selectedCard: some View {
