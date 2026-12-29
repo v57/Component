@@ -130,34 +130,34 @@ extension EnvironmentValues {
     }
     let leaving = pages.filter { $0 !== arriving }
     let turnsBack = !arriving.isWaiting
-    if !turnsBack {
-      if let last = leaving.last(where: { !$0.isLeaving }) ?? leaving.last {
-        let moves = ContPagePlan.moves(
-          from: last.shownParts, to: arriving.parts, in: CGRect(origin: .zero, size: frame.size))
-        arriving.arrivals = moves.arriving
-        arriving.cameFrom = last
-        if !last.isLeaving { last.departures = moves.leaving }
-      }
-      arriving.isWaiting = false
-    }
-    for page in pages { page.isOpaque = true }
-    arriving.isLeaving = false
+    let origin = clickedPoint
+    // All in one transaction: SwiftUI carries out what was set before a `withAnimation` in the middle of it, and a card
+    // drawn for both could stay where it started for the whole change. What must not move says so where it is drawn.
     withAnimation(.kitPage) {
+      if !turnsBack {
+        if let last = leaving.last(where: { !$0.isLeaving }) ?? leaving.last {
+          let moves = ContPagePlan.moves(
+            from: last.shownParts, to: arriving.parts, in: CGRect(origin: .zero, size: frame.size))
+          arriving.arrivals = moves.arriving
+          arriving.cameFrom = last
+          if !last.isLeaving { last.departures = moves.leaving }
+        }
+        arriving.isWaiting = false
+      }
+      for page in pages { page.isOpaque = true }
+      arriving.isLeaving = false
       arriving.enter = 1
       arriving.leave = 0
-    }
-    if arriving.wave > 0 { withAnimation(ContPageWave.animation) { arriving.wave = 0 } }
-    let origin = clickedPoint
-    for page in leaving where !page.isLeaving {
-      page.isLeaving = true
-      withAnimation(.kitPage) {
+      arriving.wave = 0
+      for page in leaving where !page.isLeaving {
+        page.isLeaving = true
         // Back to where it came from the way it came, or on to the next page.
         if turnsBack, page.cameFrom === arriving { page.enter = 0 } else { page.leave = 1 }
+        // Only what is on top gives way: a page under the one that comes back is covered by it again.
+        guard page.depth > arriving.depth else { continue }
+        if page.wave == 0 { page.waveOrigin = origin }
+        page.wave = 1
       }
-      // Only what is on top gives way: a page under the one that comes back is covered by it again.
-      guard page.depth > arriving.depth else { continue }
-      if page.wave == 0 { page.waveOrigin = origin }
-      withAnimation(ContPageWave.animation) { page.wave = 1 }
     }
   }
 
@@ -337,13 +337,12 @@ private struct ContPageFrame<Content: View>: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background {
         ZStack {
-          if page.isOpaque { Rectangle().fill(.kitWindow) }
+          if page.isOpaque { Rectangle().fill(.kitWindow).transition(.identity) }
           if let hue = page.hue { ContPageLight(hue: hue) }
         }
         .ignoresSafeArea(edges: .vertical)
       }
-      .modifier(ContPageWave(progress: page.wave, origin: page.waveOrigin, isOn: page.isOpaque))
-      .opacity(page.isWaiting ? 0 : 1)
+      .mask { ContPageMask(page: page) }
       .zIndex(page.depth)
       .allowsHitTesting(!isLeaving)
       .accessibilityHidden(isLeaving)
@@ -404,8 +403,22 @@ private struct ContPageLight: View {
   }
 }
 
-/// The old page gives way from the clicked point outward: a hole that grows over it.
-struct ContPageWave: ViewModifier, @preconcurrency Animatable {
+/// What shows of a page: none of it while it waits, all of it, or what the wave has left. A view of its own, so its
+/// timing is the mask's and never the page's under it.
+private struct ContPageMask: View {
+  let page: ContPageInstance
+
+  var body: some View {
+    ContPageWave(progress: page.wave, origin: page.waveOrigin, isOn: page.isOpaque)
+      .animation(ContPageWave.animation, value: page.wave)
+      .opacity(page.isWaiting ? 0 : 1)
+      .animation(nil, value: page.isWaiting)
+      .ignoresSafeArea()
+  }
+}
+
+/// A page's words give way from the clicked point outward.
+private struct ContPageWave: View, @preconcurrency Animatable {
   var progress: Double
   var origin: CGPoint
   var isOn: Bool
@@ -419,26 +432,22 @@ struct ContPageWave: ViewModifier, @preconcurrency Animatable {
   static let animation = Animation.linear(duration: duration).kitSlowed
   private static let edge = 0.008 / duration
 
-  func body(content: Content) -> some View {
-    content.mask {
-      if isOn {
-        GeometryReader { proxy in
-          let size = proxy.size
-          let reach = hypot(max(origin.x, size.width - origin.x), max(origin.y, size.height - origin.y))
-          // The hole's outer rim leaves the page exactly as its inner one gets there.
-          let soft = reach * Self.edge / (1 - Self.edge)
-          let rim = progress * (reach + soft)
-          Rectangle()
-            .fill(
+  var body: some View {
+    GeometryReader { proxy in
+      let size = proxy.size
+      let reach = hypot(max(origin.x, size.width - origin.x), max(origin.y, size.height - origin.y))
+      // The hole's outer rim leaves the page exactly as its inner one gets there.
+      let soft = reach * Self.edge / (1 - Self.edge)
+      let rim = progress * (reach + soft)
+      Rectangle()
+        .fill(
+          isOn && progress > 0
+            ? AnyShapeStyle(
               RadialGradient(
                 colors: [.clear, .black],
                 center: UnitPoint(x: origin.x / max(size.width, 1), y: origin.y / max(size.height, 1)),
                 startRadius: max(0, rim - soft), endRadius: max(0.01, rim)))
-        }
-        .ignoresSafeArea()
-      } else {
-        Rectangle().ignoresSafeArea()
-      }
+            : AnyShapeStyle(.black))
     }
   }
 }
@@ -553,6 +562,7 @@ private struct ContPagePose<Ground: View>: ViewModifier, @preconcurrency Animata
             if away > 0.001, let frame {
               ForEach(Array(arrival.closes.enumerated()), id: \.offset) { _, card in
                 closing(card, above: frame.minY + offset.height, in: frame, offset: offset)
+                  .transition(.identity)
               }
             }
           }

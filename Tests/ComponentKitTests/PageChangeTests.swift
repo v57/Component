@@ -196,13 +196,15 @@ struct PageChangeTests {
 
   @Suite("Page change in a window", .serialized) @MainActor
   struct PageChangeWindowTests {
-    private func show(_ probe: PageProbe) -> NSWindow {
+    private func show(_ probe: PageProbe) -> NSWindow { show(ProbeWindow(probe: probe)) }
+
+    private func show(_ view: some View) -> NSWindow {
       _ = NSApplication.shared
       let window = NSWindow(
-        contentRect: CGRect(x: -4000, y: 100, width: 300, height: 200), styleMask: [.borderless], backing: .buffered,
+        contentRect: CGRect(x: -4000, y: 100, width: 300, height: 500), styleMask: [.borderless], backing: .buffered,
         defer: false)
       window.isReleasedWhenClosed = false
-      window.contentView = NSHostingView(rootView: ProbeWindow(probe: probe))
+      window.contentView = NSHostingView(rootView: view)
       window.orderFront(nil)
       return window
     }
@@ -231,6 +233,53 @@ struct PageChangeTests {
       probe.id = "second"
       try await Task.sleep(for: .milliseconds(100))
       #expect(probe.gone == ["first"])
+    }
+
+    /// The cards of a page, which hands its instance to the test.
+    private struct Cards: View {
+      let id: String
+      let names: [String]
+      let onPage: (String, ContPageInstance) -> Void
+      @Environment(\.contPage) private var page
+
+      var body: some View {
+        let _ = page.map { onPage(id, $0) }
+        VStack(spacing: 10) {
+          ForEach(names, id: \.self) { name in KitSection(LocalizedStringKey(name), systemImage: "folder") { Text(name) } }
+          Spacer()
+        }
+      }
+    }
+
+    private struct CardsWindow: View {
+      let probe: PageProbe
+      let pages: [String: [String]]
+      let onPage: (String, ContPageInstance) -> Void
+
+      var body: some View {
+        Cards(id: probe.id, names: pages[probe.id] ?? [], onPage: onPage).kitPageChange(probe.id).componentKit()
+          .environment(\.kitWindowIsActive, true)
+      }
+    }
+
+    @Test("A card that closes the one above it moves all the way") func closing() async throws {
+      let probe = PageProbe()
+      var instances: [String: ContPageInstance] = [:]
+      let view = CardsWindow(probe: probe, pages: ["first": ["A", "B", "C", "D"], "second": ["A", "B", "D"]]) {
+        instances[$0] = $1
+      }
+      .environment(\.kitAppearsActive, true)
+      let window = show(view)
+      defer { window.orderOut(nil) }
+      try await Task.sleep(for: .milliseconds(600))
+      probe.id = "second"
+      var tops: [CGFloat] = []
+      for _ in 0..<40 {
+        try await Task.sleep(for: .milliseconds(5))
+        let last = instances["second"]?.shownParts.filter { $0.kind == .card }.map(\.frame.minY).max()
+        if let last, tops.last != last { tops.append(last) }
+      }
+      #expect(tops.count > 4)
     }
 
     /// A table that opens its groups as it is built slid them open over each other.
