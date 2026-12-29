@@ -322,6 +322,7 @@ struct KitMenuCard<Content: View>: View {
         rows
       }
     }
+      .animation(model.wordsFade) { [isClosing = model.isClosing] in $0.opacity(isClosing ? 0 : 1) }
       .kitSurface(.floating, cornerRadius: metrics.cardRadius)
       // Open submenus lie over the card, outside its scroll view (which would clip them), each beside its row.
       .overlayPreferenceValue(KitSubmenuCards.self, alignment: .topLeading) { cards in
@@ -484,7 +485,28 @@ final class KitMenuModel {
   var fade: Double = 0
   /// The menu is on its way out (it strayed too far): it shrinks and fades away before its window goes.
   var isClosing = false
-  static let closing = Animation.timingCurve(0.4, 0, 1, 1, duration: 0.1).kitSlowed
+  /// A row was picked: it lights up once, and the menu goes a moment later.
+  var isPicked = false
+
+  /// The menu shrinks back to what opened it: its words go a little before its ground, so no text shows through
+  /// another and no empty ground stays behind.
+  func close(_ gone: @escaping @MainActor () -> Void) {
+    withAnimation(.timingCurve(0.35, 0, 0.75, 0.75, duration: closing.length).delay(closing.delay).kitSlowed) {
+      isClosing = true
+    }
+    let length = (closing.delay + closing.length) * KitLaunchOptions.slowMotion
+    DispatchQueue.main.asyncAfter(deadline: .now() + length) { MainActor.assumeIsolated { gone() } }
+  }
+
+  private var closing: (delay: Double, length: Double) { isPicked ? (0.05, 0.08) : (0, 0.1) }
+  /// How the words go, and the ground.
+  var wordsFade: Animation? {
+    isClosing ? .linear(duration: closing.length * 0.8).delay(closing.delay).kitSlowed : nil
+  }
+  var groundFade: Animation? {
+    isClosing
+      ? .linear(duration: closing.length * 0.55).delay(closing.delay + closing.length * 0.45).kitSlowed : nil
+  }
   var openSubmenu: UUID?
   private(set) var rows: [UUID: Row] = [:]
   /// Where each row sits, apart from `rows` and unobserved: a menu shown in a page (not in its window) measures its
@@ -534,7 +556,13 @@ final class KitMenuModel {
   /// Runs a row's action, then closes the menu, as a menu does, unless the row keeps it open (`kitMenuKeepsOpen`).
   func perform(keepsOpen: Bool = false, _ action: () -> Void) {
     action()
-    if !keepsOpen { dismiss() }
+    guard !keepsOpen else { return }
+    var menu: KitMenuModel? = self
+    while let picked = menu {
+      picked.isPicked = true
+      menu = picked.parent
+    }
+    dismiss()
   }
 
   /// How long the press that opened the menu, still held and dragged through it, rests on a submenu row before it
@@ -749,7 +777,10 @@ struct KitMenuRow<Label: View>: View {
     .frame(maxWidth: .infinity, alignment: .leading)
     .background {
       RoundedRectangle(cornerRadius: metrics.rowRadius, style: .continuous)
-        .fill(isHighlighted ? AnyShapeStyle((destructive ? Hue.red : Hue.accent).soft(0.14)) : AnyShapeStyle(.clear))
+        .fill(
+          isHighlighted
+            ? AnyShapeStyle((destructive ? Hue.red : Hue.accent).soft(model?.isPicked == true && !isSubmenu ? 0.3 : 0.14))
+            : AnyShapeStyle(.clear))
     }
     .contentShape(Rectangle())
     .kitHover { inside in hover(inside) }
@@ -1767,7 +1798,7 @@ struct KitMenuOverlay<Content: View>: View {
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .scaleEffect(scale, anchor: scaleAnchor(place))
         // Opaque from its first frame: only its size says that it opens, and that it goes until the very end.
-        .animation(model.isClosing ? .linear(duration: 0.03).delay(0.07).kitSlowed : nil) { [isClosing = model.isClosing] in
+        .animation(model.groundFade) { [isClosing = model.isClosing] in
           $0.opacity(isClosing ? 0 : 1)
         }
         .opacity(size == nil || (reduceMotion && !shown) ? 0 : 1 - 0.5 * model.fade)
@@ -2026,8 +2057,7 @@ struct KitCarriedEnvironment {
     private func leave(_ panel: NSPanel) {
       guard let model, !model.isClosing, panel.isVisible else { return panel.orderOut(nil) }
       panel.ignoresMouseEvents = true
-      withAnimation(KitMenuModel.closing) { model.isClosing = true }
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.1 * KitLaunchOptions.slowMotion) { panel.orderOut(nil) }
+      model.close { panel.orderOut(nil) }
     }
 
     private func dismiss() {
@@ -2590,8 +2620,7 @@ struct KitCarriedEnvironment {
       guard let model, !model.isClosing, !window.isKeyWindow || source != nil else { return window.isHidden = true }
       window.isUserInteractionEnabled = false
       if window.isKeyWindow { source?.makeKey() }
-      withAnimation(KitMenuModel.closing) { model.isClosing = true }
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.1 * KitLaunchOptions.slowMotion) { window.isHidden = true }
+      model.close { window.isHidden = true }
     }
 
     private func dismiss() {

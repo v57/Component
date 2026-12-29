@@ -25,7 +25,10 @@ extension View {
   }
 
   /// `contPress` for what takes its click by a tap gesture (a sidebar's row).
-  func contTapPress(_ isOn: Bool) -> some View { modifier(ContTapPress(isOn: isOn)) }
+  /// `press` hears of it going down and up.
+  func contTapPress(_ isOn: Bool, press: ((Bool) -> Void)? = nil) -> some View {
+    modifier(ContTapPress(isOn: isOn, press: press))
+  }
 }
 
 private struct ContPress<S: Shape>: ViewModifier {
@@ -34,6 +37,8 @@ private struct ContPress<S: Shape>: ViewModifier {
   let shade: S?
   @State private var isDown = false
   @State private var since = ContinuousClock.now
+  /// Known from its first press on: a sheet it opens grows out of it.
+  @State private var source: KitClick.Source?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   func body(content: Content) -> some View {
@@ -51,11 +56,21 @@ private struct ContPress<S: Shape>: ViewModifier {
           content.scaleEffect(sinks ? ContPressScale.scale(proxy.size, isLine: isLine) : 1)
         }
         .opacity(isDown && reduceMotion ? 0.6 : 1)
+        .background {
+          if let source {
+            Color.clear
+              .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { source.frame = $0 }
+              .onDisappear { source.frame = nil }
+          }
+        }
         .onChange(of: isPressed) { _, isPressed in change(isPressed) }
     #endif
   }
 
   private func change(_ isPressed: Bool) {
+    let source = source ?? KitClick.Source()
+    if self.source == nil { self.source = source }
+    KitClick.press(source)
     guard isPressed else { return release() }
     since = .now
     withAnimation(.timingCurve(0.3, 0.6, 0.4, 1, duration: 0.06).kitSlowed) { isDown = true }
@@ -79,6 +94,7 @@ private struct ContPress<S: Shape>: ViewModifier {
 
 private struct ContTapPress: ViewModifier {
   let isOn: Bool
+  let press: ((Bool) -> Void)?
   @GestureState private var isPressed = false
 
   func body(content: Content) -> some View {
@@ -92,6 +108,7 @@ private struct ContTapPress: ViewModifier {
           .simultaneousGesture(
             LongPressGesture(minimumDuration: 3600, maximumDistance: 4)
               .updating($isPressed) { value, state, _ in state = value })
+          .onChange(of: isPressed) { _, isPressed in press?(isPressed) }
       } else {
         content
       }

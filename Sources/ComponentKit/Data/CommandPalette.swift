@@ -86,6 +86,7 @@ public struct KitPalette<Scope: View, Content: View>: View {
       if !hints.isEmpty, KitDevice.hasKeyboard { footer }
     }
     .padding(KitMetrics.gutter)
+    .modifier(ContOverlayWordsModifier())
     .background { KitOverlayCardGround() }
     .environment(nav)
     .environment(\.dataPaletteQuery, query)

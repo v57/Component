@@ -239,6 +239,7 @@ extension View {
 private struct ContToastHost: ViewModifier {
   @State private var current: Toast?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.kitIdiom) private var idiom
   @State private var isHovered = false
 
   func body(content: Content) -> some View {
@@ -253,8 +254,7 @@ private struct ContToastHost: ViewModifier {
             .transition(
               reduceMotion
                 ? .opacity
-                : .asymmetric(
-                  insertion: .offset(y: 56).combined(with: .opacity), removal: .offset(y: 20).combined(with: .opacity)))
+                : .offset(y: idiom.size(44, touch: 52) + 80))
             .task(id: TimerKey(id: current.id, isHovered: isHovered)) {
               guard !isHovered else { return }
               await kitSleep(for: current.duration)
@@ -271,13 +271,14 @@ private struct ContToastHost: ViewModifier {
   }
 
   private func show(_ toast: Toast) {
-    withAnimation(.kitSpring) { current = toast }
+    // From below the window's edge, and back there: it is whole all the way.
+    withAnimation(.timingCurve(0.16, 1, 0.3, 1.04, duration: reduceMotion ? 0.14 : 0.38).kitSlowed) { current = toast }
     AccessibilityNotification.Announcement(toast.message).post()
   }
 
   private func dismiss(_ id: UUID) {
     guard current?.id == id else { return }
-    withAnimation(.smooth(duration: 0.19).kitSlowed) { current = nil }
+    withAnimation(.timingCurve(0.5, 0, 0.9, 0.6, duration: 0.19).kitSlowed) { current = nil }
   }
 }
 
@@ -286,6 +287,8 @@ private struct ContToastHost: ViewModifier {
 public struct ToastView: View {
   var toast: Toast
   var dismiss: () -> Void
+  /// Its Undo has run: it says so for a second.
+  @State private var isUndone = false
   @Environment(\.kitIdiom) private var idiom
 
   public init(toast: Toast, dismiss: @escaping () -> Void) {
@@ -295,42 +298,61 @@ public struct ToastView: View {
 
   public var body: some View {
     HStack(spacing: 10) {
-      if let systemImage = toast.systemImage {
+      if let systemImage = isUndone ? "checkmark" : toast.systemImage {
+        let hue: Hue = isUndone ? .green : .gray
         Image(systemName: systemImage)
           .font(.system(size: 12, weight: .semibold))
-          .foregroundStyle(Hue.gray.text)
+          .foregroundStyle(hue.text)
           .frame(width: 22, height: 22)
-          .background { RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Hue.gray.soft(0.16)) }
+          .background { RoundedRectangle(cornerRadius: 7, style: .continuous).fill(hue.soft(0.16)) }
           .accessibilityHidden(true)
+          .transition(.identity)
+          .id(systemImage)
       }
-      Text(toast.text)
-        .kitFont(.body)
-        .lineLimit(1)
-      if let undo = toast.undo {
-        Button("Undo") {
-          undo()
-          dismiss()
-        }
-        .buttonStyle(.kitPlain)
-        .controlSize(.small)
-        .fontWeight(toast.action == nil ? .semibold : .medium)
+      Group {
+        if isUndone { Text("Undone") } else { Text(toast.text) }
       }
-      if let title = toast.actionLabel, let action = toast.action {
-        Button(title) {
-          action()
-          dismiss()
-        }
-        .buttonStyle(.kitPrimary)
-        .controlSize(.small)
+      .kitFont(.body)
+      .lineLimit(1)
+      .transition(.identity)
+      if !isUndone {
+        actions.transition(.identity)
       }
-      Button("Dismiss", systemImage: "xmark", action: dismiss)
-        .buttonStyle(.kitIcon)
-        .padding(.leading, -4)
     }
-    .padding(EdgeInsets(top: 0, leading: toast.systemImage == nil ? 14 : 8, bottom: 0, trailing: 6))
+    .padding(EdgeInsets(top: 0, leading: toast.systemImage == nil ? 14 : 8, bottom: 0, trailing: isUndone ? 16 : 6))
     .frame(height: idiom.size(44, touch: 52))
     .background { SurfaceShape(surface: .floating, cornerRadius: KitMetrics.radiusCard) }
     .accessibilityElement(children: .contain)
+    .task(id: isUndone) {
+      guard isUndone else { return }
+      await kitSleep(for: .seconds(1))
+      if !Task.isCancelled { dismiss() }
+    }
+  }
+
+  @ViewBuilder
+  private var actions: some View {
+    if let undo = toast.undo {
+      Button("Undo") {
+        undo()
+        AccessibilityNotification.Announcement(KitString("Undone").string).post()
+        withAnimation(.timingCurve(0.2, 0.8, 0.3, 1, duration: 0.1).kitSlowed) { isUndone = true }
+      }
+      .buttonStyle(.kitPlain)
+      .controlSize(.small)
+      .fontWeight(toast.action == nil ? .semibold : .medium)
+    }
+    if let title = toast.actionLabel, let action = toast.action {
+      Button(title) {
+        action()
+        dismiss()
+      }
+      .buttonStyle(.kitPrimary)
+      .controlSize(.small)
+    }
+    Button("Dismiss", systemImage: "xmark", action: dismiss)
+      .buttonStyle(.kitIcon)
+      .padding(.leading, -4)
   }
 }
 

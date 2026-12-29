@@ -142,12 +142,20 @@ final class KitOverlayHost {
     /// Leaves focus, keys and clicks where they are (`kitPopover(takesFocus: false)`): the window behind stays
     /// enabled, nothing catches a click beside it, and it is never the top overlay.
     var isPassive = false
-    /// The click that opened it, in the window: it grows out of there and goes back.
-    var origin: CGPoint?
+    /// What opened it: it grows out of there and goes back.
+    var origin: KitClick.Origin?
+    /// Where it goes as it closes, once that is known.
+    var exit: Exit?
+  }
+
+  /// How a card leaves: into something in the window, or where it stands when what opened it has gone or changed.
+  enum Exit: Equatable {
+    case into(CGRect)
+    case inPlace
   }
 
   /// How long a closing overlay stays, going back to where it came from.
-  static let fadeOut: Duration = .milliseconds(230) * KitLaunchOptions.slowMotion
+  static let fadeOut: Duration = .milliseconds(240) * KitLaunchOptions.slowMotion
 
   private(set) var entries: [Entry] = []
 
@@ -158,8 +166,9 @@ final class KitOverlayHost {
       entries[index] = entry
       entries[index].origin = origin
     } else {
+      entry.content.words.isShown = false
       var entry = entry
-      entry.origin = KitClick.point
+      entry.origin = KitClick.origin
       entries.append(entry)
     }
   }
@@ -171,6 +180,22 @@ final class KitOverlayHost {
       entries.remove(at: index)
       return
     }
+    let origin = entries[index].origin
+    guard let origin, origin.frame == nil else {
+      entries[index].exit = origin?.frame.map { .into($0) }
+      return close(id)
+    }
+    // The page may just be adding what the sheet made: it goes there then.
+    Task { @MainActor in
+      await kitSleep(for: .milliseconds(16))
+      guard let index = entries.firstIndex(where: { $0.id == id }), !entries[index].isClosing else { return }
+      entries[index].exit = KitClick.made.map { .into($0) } ?? .inPlace
+      close(id)
+    }
+  }
+
+  private func close(_ id: UUID) {
+    guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
     entries[index].isClosing = true
     Task { @MainActor in
       await kitSleep(for: Self.fadeOut)
@@ -211,6 +236,8 @@ struct KitOverlayLook: Equatable {
 /// the overlay directly.
 @MainActor @Observable
 final class KitOverlayContent {
+  /// Whether the words on its card show: they come after the card has begun to grow and leave before it has gone.
+  @ObservationIgnored let words = ContOverlayWords()
   private(set) var version = 0
   /// Builds the content with the look of where it is drawn.
   @ObservationIgnored private(set) var make: (_ look: KitOverlayLook) -> AnyView = { _ in AnyView(EmptyView()) }
@@ -229,6 +256,29 @@ final class KitOverlayContent {
   func set(_ make: @escaping (_ look: KitOverlayLook) -> AnyView) {
     self.make = make
     version &+= 1
+  }
+}
+
+/// The words of a card that grows out of a button and goes back into one: small print isn't read, so they show only
+/// while the card is near its size.
+@MainActor @Observable
+final class ContOverlayWords {
+  var isShown = true
+  /// How they come or go.
+  var fade: Animation?
+}
+
+extension EnvironmentValues {
+  /// The words of the overlay's card this is in.
+  @Entry var contOverlayWords: ContOverlayWords?
+}
+
+/// What is on an overlay's card, over its ground.
+struct ContOverlayWordsModifier: ViewModifier {
+  @Environment(\.contOverlayWords) private var words
+
+  func body(content: Content) -> some View {
+    content.animation(words?.fade) { [isShown = words?.isShown != false] in $0.opacity(isShown ? 1 : 0) }
   }
 }
 
@@ -289,9 +339,11 @@ private struct KitOverlayEntryView: View {
   /// The height the card may take (`kitOverlayRoom`).
   @State private var room: CGFloat = 0
   @Environment(\.kitIdiom) private var idiom
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     let isShown = hasAppeared && !entry.isClosing
+    let dim: Animation = isShown ? .kitSlow : .linear(duration: reduceMotion ? 0.16 : 0.19).kitSlowed
     ZStack(alignment: entry.style.isTop ? .top : .center) {
       // A popover dims nothing; a click beside it still closes it (and goes no further, as a menu's). A passive one
       // leaves clicks beside it to the window.
@@ -309,16 +361,21 @@ private struct KitOverlayEntryView: View {
           .accessibilityAddTraits(.isButton)
           .accessibilityLabel("Close")
           .accessibilityHidden(isDismissDisabled)
-          .animation(.kitFast) { $0.opacity(isShown ? 1 : 0) }
+          .animation(dim) { $0.opacity(isShown ? 1 : 0) }
       }
       // Only the fade and the scale animate. An animation on the whole stack keyed to `isShown` also animated
       // whatever changed in the card as it closed (its controls disabled, its layout as the keyboard went away), so
       // views were left behind where they had been: a sheet's Connect button's ground jumped up as the sheet closed
       // on iPhone (App Review).
-      card.modifier(KitOverlayMotion(isShown: isShown, style: entry.style, origin: entry.origin))
+      card.modifier(KitOverlayMotion(isShown: isShown, style: entry.style, origin: entry.origin?.start, exit: entry.exit))
+        .environment(\.contOverlayWords, entry.content.words)
     }
     .allowsHitTesting(isInteractive)
-    .onAppear { hasAppeared = true }
+    .onAppear {
+      hasAppeared = true
+      show(true)
+    }
+    .onChange(of: entry.isClosing) { _, isClosing in show(!isClosing) }
     #if canImport(AppKit) || canImport(UIKit)
       .task(id: entry.isClosing) {
         hasLeft = false
@@ -331,6 +388,24 @@ private struct KitOverlayEntryView: View {
         keys.release()
       }
     #endif
+  }
+
+  private func show(_ isShown: Bool) {
+    let words = entry.content.words
+    words.fade =
+      if reduceMotion || entry.style.isCover {
+        nil
+      } else if isShown {
+        entry.style.isPopover || entry.origin == nil ? nil : .linear(duration: 0.05).delay(0.03).kitSlowed
+      } else if entry.style.isPopover {
+        .linear(duration: 0.08).kitSlowed
+      } else if case .into = entry.exit {
+        .linear(duration: 0.084).delay(0.084).kitSlowed
+      } else {
+        nil
+      }
+    // Reduce Motion, and a card that shrinks where it stands: they go with the card.
+    words.isShown = isShown || (words.fade == nil && !isShown)
   }
 
   @ViewBuilder
@@ -403,81 +478,160 @@ private final class KitHeldKeys {
   #endif
 }
 
-/// How a card comes and goes. A sheet or a dialog grows out of the click that opened it and goes back there; without a
-/// click (a shortcut, the app itself) it comes up a little. The palette grows from its button too, or drops in; a
+/// How a card comes and goes. A sheet, a dialog or the palette grows out of the button that opened it, about as large
+/// as that to begin with, and goes back into it; opened by a key or by the app itself, it comes up a little. When the
+/// button has gone by then or says something else, the card goes to the row it made, or shrinks where it stands. A
 /// popover unfolds from its anchor. Reduce Motion leaves the fade.
 private struct KitOverlayMotion: ViewModifier {
   let isShown: Bool
   let style: KitOverlayStyle
-  let origin: CGPoint?
+  /// What it grows out of, in the window.
+  let origin: CGRect?
+  let exit: KitOverlayHost.Exit?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   func body(content: Content) -> some View {
-    let still = reduceMotion || style.isCover
+    let isStill = reduceMotion || style.isCover
     let start = start
     content
       .animation(movement) { [isShown] in
         $0.visualEffect { content, proxy in
-          content
-            .scaleEffect(isShown || still ? 1 : start.scale, anchor: start.anchor(proxy))
-            .offset(y: isShown || still ? 0 : start.drop)
+          let pose = isShown || isStill ? ContOverlayPose() : start.pose(proxy.frame(in: .global))
+          return content.scaleEffect(pose.scale, anchor: pose.anchor).offset(pose.offset)
         }
       }
       // There from the first frames of its way in, and until the last of its way out.
       .animation(fade) { [isShown] in $0.opacity(isShown ? 1 : 0) }
   }
 
-  private var start: Start {
-    switch style {
-    case .popover(let anchor, let edge): Start(scale: 0.86, point: anchor.frame, edge: edge)
-    case .palette where origin == nil: Start(scale: 0.94, drop: -14)
-    case .sheet where origin == nil, .dialog where origin == nil: Start(scale: 0.94, drop: 10)
-    default: Start(scale: 0.12, point: origin.map { CGRect(origin: $0, size: .zero) })
+  private var start: ContOverlayStart {
+    switch (style, exit) {
+    case (.popover(let anchor, let edge), _): .anchor(anchor.frame, edge)
+    case (_, .into(let frame)): .button(frame)
+    case (_, .inPlace): .still(scale: 0.8, drop: 0)
+    default:
+      if let origin { .button(origin) } else { .still(scale: 0.94, drop: style.isTop ? -14 : 10) }
     }
   }
 
+  private var isGoingHome: Bool { if case .into = exit { true } else { false } }
+
   private var fade: Animation {
-    if reduceMotion || style.isCover { return .kitFast }
-    return (isShown ? Animation.linear(duration: 0.06) : .linear(duration: 0.06).delay(0.14)).kitSlowed
+    if reduceMotion { return .linear(duration: 0.16).kitSlowed }
+    if style.isCover { return .kitFast }
+    if isShown { return .linear(duration: 0.03).kitSlowed }
+    if style.isPopover { return .linear(duration: 0.055).delay(0.045).kitSlowed }
+    return (isGoingHome ? Animation.linear(duration: 0.038).delay(0.172) : .linear(duration: 0.077).delay(0.063)).kitSlowed
   }
 
   private var movement: Animation {
-    if !isShown { return .timingCurve(0.4, 0, 0.8, 1, duration: style.isPopover ? 0.12 : 0.2).kitSlowed }
-    switch style {
-    case .popover: return .timingCurve(0.2, 0.9, 0.25, 1, duration: 0.18).kitSlowed
-    case .palette: return origin == nil ? .kitSpring : .timingCurve(0.22, 0.95, 0.3, 1.01, duration: 0.26).kitSlowed
-    default: return origin == nil ? .kit : .timingCurve(0.22, 0.95, 0.3, 1.01, duration: 0.42).kitSlowed
+    if !isShown {
+      if style.isPopover { return .timingCurve(0.35, 0, 0.75, 0.75, duration: 0.1).kitSlowed }
+      return .timingCurve(0.35, 0.15, 0.6, 0.95, duration: isGoingHome ? 0.21 : 0.14).kitSlowed
     }
+    if style.isPopover { return .timingCurve(0.2, 0.9, 0.25, 1, duration: 0.18).kitSlowed }
+    return origin == nil ? .kit : .timingCurve(0.22, 0.9, 0.3, 1.01, duration: 0.32).kitSlowed
   }
+}
 
-  struct Start: Sendable {
-    var scale: CGFloat
-    var drop: CGFloat = 0
-    /// What it grows out of, in the window.
-    var point: CGRect?
-    var edge: VerticalEdge?
+struct ContOverlayPose: Equatable, Sendable {
+  var scale: CGFloat = 1
+  var anchor = UnitPoint.center
+  var offset = CGSize.zero
+}
 
-    func anchor(_ proxy: GeometryProxy) -> UnitPoint {
-      let frame = proxy.frame(in: .global)
-      guard let point, frame.width > 0, frame.height > 0 else { return .center }
-      let x = (point.midX - frame.minX) / frame.width
-      // A popover's card is beside its anchor: the near edge.
-      if edge != nil { return UnitPoint(x: min(max(x, 0), 1), y: point.midY < frame.midY ? 0 : 1) }
-      return UnitPoint(x: x, y: (point.midY - frame.minY) / frame.height)
+/// What a card grows out of.
+enum ContOverlayStart: Equatable, Sendable {
+  /// From the middle of a button and about as large as it, but never too small to be seen.
+  case button(CGRect)
+  /// A popover's card, from the edge beside its anchor.
+  case anchor(CGRect, VerticalEdge)
+  case still(scale: CGFloat, drop: CGFloat)
+
+  /// How a card whose place is `card` stands when it begins.
+  func pose(_ card: CGRect) -> ContOverlayPose {
+    guard card.width > 0, card.height > 0 else { return ContOverlayPose() }
+    switch self {
+    case .button(let button):
+      let scale = min(max(button.width / card.width, button.height / card.height, 0.14), 0.4)
+      return ContOverlayPose(
+        scale: scale, offset: CGSize(width: button.midX - card.midX, height: button.midY - card.midY))
+    case .anchor(let anchor, _):
+      let x = (anchor.midX - card.minX) / card.width
+      return ContOverlayPose(
+        scale: 0.86, anchor: UnitPoint(x: min(max(x, 0), 1), y: anchor.midY < card.midY ? 0 : 1))
+    case .still(let scale, let drop):
+      return ContOverlayPose(scale: scale, offset: CGSize(width: 0, height: drop))
     }
   }
 }
 
-/// The click being handled.
+/// What the user pressed last, for a sheet to grow out of it.
+@MainActor
 enum KitClick {
-  /// Where it is in its window, from the top left; `nil` for a key, code, or where the platform doesn't say.
-  @MainActor static var point: CGPoint? {
+  /// A button or a row the kit saw pressed. It stays known while the sheet is open: the sheet goes back into it.
+  final class Source {
+    /// Where it is in its window; `nil` once it is gone.
+    var frame: CGRect?
+    fileprivate var pressed = ContinuousClock.now
+  }
+
+  /// What opened an overlay.
+  struct Origin {
+    /// Where it began.
+    let start: CGRect
+    fileprivate let source: Source?
+
+    /// Where the overlay goes back to: `nil` when what opened it has gone, or says something else by now (it has
+    /// another width). A bare click is always there.
+    var frame: CGRect? {
+      guard let source else { return start }
+      guard let frame = source.frame, abs(frame.width - start.width) < 2, abs(frame.height - start.height) < 2 else {
+        return nil
+      }
+      return frame
+    }
+  }
+
+  private static weak var source: Source?
+  private static var row: (frame: CGRect, at: ContinuousClock.Instant)?
+
+  /// `source` went down, or came up again.
+  static func press(_ source: Source) {
+    source.pressed = .now
+    Self.source = source
+  }
+
+  /// A row the page has just added: a sheet that made it goes there.
+  static func made(_ frame: CGRect) {
+    row = (CGRect(x: frame.minX, y: frame.minY, width: min(frame.width, 180), height: frame.height), .now)
+  }
+
+  static var made: CGRect? { row.flatMap { ContinuousClock.now - $0.at < .milliseconds(200) ? $0.frame : nil } }
+
+  /// What was pressed a moment ago; `nil` for a key or code.
+  static var origin: Origin? {
+    let click = click
+    if let source, let frame = source.frame, ContinuousClock.now - source.pressed < .milliseconds(600) {
+      // A menu's row or a view the kit doesn't press lies elsewhere than the button pressed before it.
+      if click.map({ frame.insetBy(dx: -8, dy: -8).contains($0) }) ?? true { return Origin(start: frame, source: source) }
+    }
+    return click.map { Origin(start: CGRect(x: $0.x - 30, y: $0.y - 14, width: 60, height: 28), source: nil) }
+  }
+
+  /// The click being handled in its window, from the top left (a menu's in the window it is over).
+  private static var click: CGPoint? {
     #if canImport(AppKit)
       guard let event = NSApp?.currentEvent, [.leftMouseUp, .leftMouseDown].contains(event.type),
-        ProcessInfo.processInfo.systemUptime - event.timestamp < 0.6, let window = event.window, !(window is NSPanel),
-        let height = window.contentView?.frame.height
+        ProcessInfo.processInfo.systemUptime - event.timestamp < 0.6, let window = event.window
       else { return nil }
-      return CGPoint(x: event.locationInWindow.x, y: height - event.locationInWindow.y)
+      var (point, target) = (event.locationInWindow, window)
+      if window is NSPanel {
+        guard let below = window.parent ?? NSApp.mainWindow, !(below is NSPanel) else { return nil }
+        (point, target) = (below.convertPoint(fromScreen: window.convertPoint(toScreen: point)), below)
+      }
+      guard let height = target.contentView?.frame.height else { return nil }
+      return CGPoint(x: point.x, y: height - point.y)
     #else
       return nil
     #endif
@@ -532,6 +686,7 @@ extension View {
   public func kitOverlayCard() -> some View {
     let shape = RoundedRectangle(cornerRadius: KitMetrics.radiusOverlay, style: .continuous)
     return self
+      .modifier(ContOverlayWordsModifier())
       .clipShape(shape)
       .overlay(shape.strokeBorder(.kitBorder, lineWidth: 0.5))
       .background { KitOverlayCardGround() }
@@ -615,6 +770,7 @@ struct KitOverlayPresenter<Overlay: View>: ViewModifier {
     let content = content
     let environment = environment
     let dismiss = dismissAction
+    let words = style.isTop ? overlay.words : nil
     return { look in
       AnyView(
         // The presenter is behind the overlay, so disabled while it shows (the top card isn't), and its look may be
@@ -624,6 +780,7 @@ struct KitOverlayPresenter<Overlay: View>: ViewModifier {
             .environment(\.kitDismiss, dismiss)
             .environment(\.kitPresentation, .overlay)
         )
+        .environment(\.contOverlayWords, words)
         .environment(\.self, environment))
     }
   }
