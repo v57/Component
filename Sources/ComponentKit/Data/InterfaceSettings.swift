@@ -129,3 +129,17 @@ public struct KitInterfacePane: View {
     }
   }
 }
+
+extension View {
+  /// Sounds & Motion as a sheet, for an app without a settings screen on this platform (`KitInterfacePane` is the pane
+  /// of one that has it). Its button says "Sounds & Motion…" with `speaker.wave.2`.
+  public func kitInterfaceSheet(isPresented: Binding<Bool>, isShared: Bool = true) -> some View {
+    kitSheet(isPresented: isPresented) {
+      KitSheet(
+        title: "Sounds & Motion", systemImage: "speaker.wave.2", hue: .pink, onClose: { isPresented.wrappedValue = false }
+      ) {
+        KitInterfaceSettings(isShared: isShared)
+      }
+    }
+  }
+}
