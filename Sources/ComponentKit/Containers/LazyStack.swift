@@ -142,6 +142,7 @@ private struct ContLazyStack<Content: View>: View {
     LazyVStack(alignment: alignment, spacing: spacing) {
       content
     }
+    .environment(\.contRowIsNew, false)
     .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .top))
     .onAppear { model.cancel() }
   }
@@ -212,6 +213,7 @@ private struct ContLazyItem: View {
           // The section's own body ran as the stack resolved its subviews, so the sticky item around this one tells
           // the views inside it.
           .environment(\.contStickyContext, sticky)
+          .environment(\.contRowIsNew, flag.isNew)
       }
     }
     .frame(maxWidth: .infinity, minHeight: flag.isBuilt ? nil : flag.height, alignment: alignment)
@@ -221,7 +223,57 @@ private struct ContLazyItem: View {
     .alignmentGuide(HorizontalAlignment.center) { $0.width / 2 }
     .alignmentGuide(.trailing) { $0.width }
     .zIndex(flag.depth.isLow ? -1 : 0)
+    .transition(.contRow)
   }
+}
+
+extension AnyTransition {
+  /// A row that joins others or leaves them: its words come once the gap is half open, and go before the ones below
+  /// arrive.
+  static var contRow: AnyTransition {
+    .asymmetric(
+      insertion: .opacity.animation(.linear(duration: 0.1).delay(0.06).kitSlowed),
+      removal: .opacity.animation(.linear(duration: 0.09).kitSlowed))
+  }
+}
+
+/// What has just arrived is tinted, evenly, in the page's colour, and it fades from the first frame. No plate and no
+/// line: those mean chosen. A sheet that made it goes into it.
+struct ContRowArrival: ViewModifier {
+  let cornerRadius: CGFloat
+  let isSelected: Bool
+  @Environment(\.contRowIsNew) private var isNew
+  @Environment(\.colorScheme) private var scheme
+  @State private var hasFaded = false
+
+  func body(content: Content) -> some View {
+    content.background {
+      if isNew {
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+          .fill(
+            isSelected
+              ? AnyShapeStyle(Color.white.opacity(0.3)) : AnyShapeStyle(ContSelectionTint(amount: scheme == .dark ? 0.22 : 0.14))
+          )
+          .opacity(hasFaded ? 0 : 1)
+          .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if !hasFaded { KitClick.made($0) } }
+          .onAppear { withAnimation(.timingCurve(0.3, 0, 0.7, 1, duration: 0.62).kitSlowed) { hasFaded = true } }
+          .accessibilityHidden(true)
+      }
+    }
+  }
+}
+
+extension EnvironmentValues {
+  /// The row has just joined the ones on screen.
+  @Entry var contRowIsNew = false
+}
+
+/// Rows that show because something opened (a folder, a section) aren't new.
+@MainActor
+enum ContUnfolding {
+  private static var last: ContinuousClock.Instant?
+  static func note() { last = .now }
+  static var isNow: Bool { last.map { ContinuousClock.now - $0 < .milliseconds(100) } ?? false }
 }
 
 /// An item's alignment guides, answered here: without them each layout of the page asked every built view for its
@@ -262,6 +314,10 @@ final class ContLazyFlag: ObservableObject {
   }
 
   let depth = ContLazyDepth()
+  /// It has just joined the views on screen, one of a few: a row says so with its ground.
+  var isNew = false {
+    willSet { if newValue != isNew { objectWillChange.send() } }
+  }
 
   init(height: CGFloat) { self.height = height }
 
@@ -443,11 +499,21 @@ final class ContLazyModel {
     }
   }
 
+  private func mark(_ flags: [ContLazyFlag]) {
+    for flag in flags { flag.isNew = true }
+    Task {
+      await kitSleep(for: .milliseconds(700) * KitLaunchOptions.slowMotion)
+      for flag in flags { flag.isNew = false }
+    }
+  }
+
   func setItems(_ ids: [AnyHashable], pinned: Set<AnyHashable> = [], spacing: CGFloat, parent: ContLazyParent?) {
     if insertionAnimation != nil, !slots.isEmpty {
       // The stack made slots for the new views as it drew them: new is what the last items didn't have.
       let previous = Set(slots.map(\.id))
       inserted = Set(ids.filter { !previous.contains($0) })
+      // One or two rows added are news; more are a list that filled in.
+      if (1...2).contains(inserted.count), !ContUnfolding.isNow { mark(inserted.map { slot($0).flag }) }
     }
     defer {
       inserted = []

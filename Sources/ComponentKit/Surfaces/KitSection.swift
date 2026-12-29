@@ -185,6 +185,7 @@ public struct KitSection<Icon: View, Meta: View, Content: View, Accessory: View>
       withKitAnimation { scroll.action(context.id) }
       return
     }
+    ContUnfolding.note()
     withKitAnimation(.kitFold) { ownExpanded.toggle() }
     isExpanded?.wrappedValue = ownExpanded
   }
@@ -304,7 +305,13 @@ public struct KitSection<Icon: View, Meta: View, Content: View, Accessory: View>
     }
     .environment(\.contCardID, cardID)
     // Stuck whole (`.kitSticky`), the card floats: opaque, with the float shadow.
-    .contPagePart(.card, name: { [title] in .title(title) }) { ContStickyCardGround(cornerRadius: radius) }
+    .contPagePart(.card, name: { [title] in .title(title) }) {
+      ZStack {
+        ContStickyCardGround(cornerRadius: radius)
+        // The selection on its way over this card to a row of another one: over its ground, under all that is on it.
+        ContPlatePassing()
+      }
+    }
   }
 
   /// Its line in the sidebar's bottom dock (`.kitSticky(bottom:)`), with its rows as small buttons or without.
