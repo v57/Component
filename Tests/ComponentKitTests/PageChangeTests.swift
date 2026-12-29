@@ -196,6 +196,20 @@ struct PageChangeTests {
 
   @Suite("Page change in a window", .serialized) @MainActor
   struct PageChangeWindowTests {
+    /// The top of the magenta in the window, as drawn now.
+    private func magentaTop(in window: NSWindow) -> CGFloat? {
+      guard let view = window.contentView, let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+        return nil
+      }
+      view.cacheDisplay(in: view.bounds, to: image)
+      let scale = CGFloat(image.pixelsHigh) / view.bounds.height
+      for y in 0..<image.pixelsHigh {
+        guard let color = image.colorAt(x: image.pixelsWide / 2, y: y)?.usingColorSpace(.sRGB) else { continue }
+        if color.redComponent > 0.8, color.greenComponent < 0.4, color.blueComponent > 0.8 { return CGFloat(y) / scale }
+      }
+      return nil
+    }
+
     private func show(_ probe: PageProbe) -> NSWindow { show(ProbeWindow(probe: probe)) }
 
     private func show(_ view: some View) -> NSWindow {
@@ -245,7 +259,11 @@ struct PageChangeTests {
       var body: some View {
         let _ = page.map { onPage(id, $0) }
         VStack(spacing: 10) {
-          ForEach(names, id: \.self) { name in KitSection(LocalizedStringKey(name), systemImage: "folder") { Text(name) } }
+          ForEach(names, id: \.self) { name in
+            KitSection(LocalizedStringKey(name), systemImage: "folder") {
+              if name == names.last { Color(red: 1, green: 0, blue: 1).frame(height: 10) } else { Text(name) }
+            }
+          }
           Spacer()
         }
       }
@@ -263,6 +281,15 @@ struct PageChangeTests {
     }
 
     @Test("A card that closes the one above it moves all the way") func closing() async throws {
+      // A change is short, and a busy Mac may miss it: tried again until a card is caught on its way.
+      var isCaught = false
+      for _ in 0..<5 where !isCaught { isCaught = try await catchesClosingCard() }
+      #expect(isCaught)
+    }
+
+    /// Whether the last card was seen between its old place and its new one. Fails if its magenta isn't drawn where the
+    /// card is said to be.
+    private func catchesClosingCard() async throws -> Bool {
       let probe = PageProbe()
       var instances: [String: ContPageInstance] = [:]
       let view = CardsWindow(probe: probe, pages: ["first": ["A", "B", "C", "D"], "second": ["A", "B", "D"]]) {
@@ -273,13 +300,17 @@ struct PageChangeTests {
       defer { window.orderOut(nil) }
       try await Task.sleep(for: .milliseconds(600))
       probe.id = "second"
-      var tops: [CGFloat] = []
-      for _ in 0..<40 {
+      var samples: [(card: CGFloat, drawn: CGFloat)] = []
+      for _ in 0..<100 {
         try await Task.sleep(for: .milliseconds(5))
-        let last = instances["second"]?.shownParts.filter { $0.kind == .card }.map(\.frame.minY).max()
-        if let last, tops.last != last { tops.append(last) }
+        guard let card = instances["second"]?.shownParts.filter({ $0.kind == .card }).map(\.frame.minY).max() else { continue }
+        if let drawn = magentaTop(in: window) { samples.append((card, drawn)) }
+        if card < 161, samples.count > 2 { break }
       }
-      #expect(tops.count > 4)
+      let rest = try #require(samples.last)
+      let moving = samples.filter { $0.card > rest.card + 3 && $0.card < rest.card + 77 }
+      #expect(moving.allSatisfy { abs(($0.drawn - rest.drawn) - ($0.card - rest.card)) < 4 }, "\(samples)")
+      return !moving.isEmpty
     }
 
     /// A table that opens its groups as it is built slid them open over each other.

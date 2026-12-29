@@ -71,6 +71,8 @@ extension EnvironmentValues {
   /// Between a change of the id and the new page's start.
   private(set) var isTurning = false
   private var changes = 0
+  /// A change waits for its new page's cards.
+  private var awaitsCards = false
   private var built = 0
   /// The pages' bounds in the window, for the click's place in them.
   var frame = CGRect.zero
@@ -105,21 +107,49 @@ extension EnvironmentValues {
 
   func remove(_ page: ContPageInstance) { pages.removeAll { $0 === page } }
 
-  /// Measures both pages, then starts the change (in the same frame: a page lays out before the next turn of the loop).
+  /// Measures both pages, then starts the change, in the same frame where it can: a page lays out before the next turn
+  /// of the loop. Its cards can come later (a scroll view's, an inspector's column with a view of its own), and one
+  /// built after the start would stand at the end already, so a change between cards waits for them a frame or two.
   func start() {
     guard isTurning else { return }
     for page in pages { page.isMeasuring = true }
     changes += 1
     let change = changes
+    awaitsCards = true
     DispatchQueue.main.async { [self] in
-      guard change == changes else { return }
-      isTurning = false
-      launch()
+      guard change == changes, awaitsCards else { return }
+      if hasCards { return launch(change) }
       Task {
-        await kitSleep(for: .seconds(contPageLife * KitLaunchOptions.slowMotion))
-        guard change == changes else { return }
-        for page in pages { page.settle() }
+        // In steps: each lets the loop finish a layout, however long that takes.
+        for _ in 0..<3 where awaitsCards { await kitSleep(for: .milliseconds(8)) }
+        launch(change)
       }
+    }
+  }
+
+  /// Whether the new page has its cards, or none to wait for.
+  private var hasCards: Bool {
+    func counts(_ page: ContPageInstance) -> Bool { page.parts.contains { $0.kind == .card } }
+    guard let arriving = pages.last(where: { $0.id == current }) else { return true }
+    return counts(arriving) || !pages.contains { $0 !== arriving && counts($0) }
+  }
+
+  /// A card of `page` is laid out: the change it was waiting for starts once the others of that layout have reported.
+  func measured(_ page: ContPageInstance) {
+    guard awaitsCards, page.id == current, page.isWaiting else { return }
+    let change = changes
+    DispatchQueue.main.async { [self] in launch(change) }
+  }
+
+  private func launch(_ change: Int) {
+    guard awaitsCards, change == changes else { return }
+    awaitsCards = false
+    isTurning = false
+    launch()
+    Task {
+      await kitSleep(for: .seconds(contPageLife * KitLaunchOptions.slowMotion))
+      guard change == changes else { return }
+      for page in pages { page.settle() }
     }
   }
 
@@ -133,7 +163,9 @@ extension EnvironmentValues {
     let origin = clickedPoint
     // All in one transaction: SwiftUI carries out what was set before a `withAnimation` in the middle of it, and a card
     // drawn for both could stay where it started for the whole change. What must not move says so where it is drawn.
-    withAnimation(.kitPage) {
+    var transaction = Transaction(animation: .kitPage)
+    transaction.contMovesPage = true
+    withTransaction(transaction) {
       if !turnsBack {
         if let last = leaving.last(where: { !$0.isLeaving }) ?? leaving.last {
           let moves = ContPagePlan.moves(
@@ -188,6 +220,7 @@ extension EnvironmentValues {
   var arrivals: [UUID: ContPageMove] = [:]
   var departures: [UUID: ContPageMove] = [:]
   @ObservationIgnored var id: AnyHashable?
+  @ObservationIgnored private weak var board: ContPageBoard?
   @ObservationIgnored weak var cameFrom: ContPageInstance?
   @ObservationIgnored let space: UUID
   @ObservationIgnored let depth: Double
@@ -198,6 +231,7 @@ extension EnvironmentValues {
   @ObservationIgnored private var drawn: [UUID: (offset: CGSize, growth: CGSize)] = [:]
 
   init(board: ContPageBoard) {
+    self.board = board
     space = board.space
     depth = board.nextDepth()
     isWaiting = board.isTurning
@@ -222,6 +256,7 @@ extension EnvironmentValues {
   func measure(_ part: ContPagePart, tools: [String]? = nil) {
     measured[part.id] = part
     if let tools { groups[part.id] = tools }
+    if part.kind == .card { board?.measured(self) }
   }
   func frame(of id: UUID) -> CGRect? { measured[id]?.frame }
   func draw(_ id: UUID, offset: CGSize, growth: CGSize) { drawn[id] = (offset, growth) }
@@ -273,6 +308,8 @@ struct ContPageChange<Content: View>: View {
     .coordinateSpace(.named(board.space))
     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [board] in board.frame = $0 }
     .transaction(value: id) {
+      // An inspector's column can hold the turn back until the start: the two come as one, and the start moves.
+      guard !$0.contMovesPage else { return }
       $0.animation = shows ? .linear(duration: (moves ? contPageLife : 0.12) * KitLaunchOptions.slowMotion) : nil
       $0.contTurnsPage = shows
     }
@@ -286,7 +323,17 @@ private struct ContTurnsPageKey: TransactionKey {
   static let defaultValue = false
 }
 
+private struct ContMovesPageKey: TransactionKey {
+  static let defaultValue = false
+}
+
 extension Transaction {
+  /// The update that starts the pages' movement.
+  fileprivate var contMovesPage: Bool {
+    get { self[ContMovesPageKey.self] }
+    set { self[ContMovesPageKey.self] = newValue }
+  }
+
   /// The update in which a page changes for another.
   fileprivate var contTurnsPage: Bool {
     get { self[ContTurnsPageKey.self] }
@@ -329,7 +376,7 @@ private struct ContPageFrame<Content: View>: View {
     content
       // What a page sets as it is built (the rows it opens, the text it loads) is there from its first frame: the
       // change's animation is for the pages, not for what is in them.
-      .transaction { if $0.contTurnsPage { $0.animation = nil } }
+      .transaction { if $0.contTurnsPage, !$0.contMovesPage { $0.animation = nil } }
       .environment(\.contPage, page)
       .environment(\.contLightSpace, lightSpace ?? board.space)
       // A page keeps its light while it leaves.
@@ -570,6 +617,9 @@ private struct ContPagePose<Ground: View>: ViewModifier, @preconcurrency Animata
       }
       .offset(isGround ? .zero : offset)
       .opacity(opacity)
+      // The place is worked out for every frame here. Left with the start's animation, the offset went from none to its
+      // first value on its own as this one took it away: the card was drawn at the end all along.
+      .transaction { if $0.contMovesPage { $0.animation = nil } }
   }
 
   /// A part with no counterpart is gone before the ones that stay come over it, and comes once they have passed.
