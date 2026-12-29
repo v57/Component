@@ -1371,9 +1371,11 @@ public struct SidebarRow<Icon: View, Trailing: View>: View {
         copyBody
       } else {
         // Inside the row's container: around it, the lazy stack item the environment names is the section's.
-        rowBody.modifier(ContRowDepth(isSelected: selection?.contains(rowValue) == true && idiom != .phone))
+        rowBody.modifier(ContRowDepth(isSelected: isPlated))
       }
     }
+    // The same in a sidebar that builds every row (`kitLazyLoading(false)`), whose rows are the stack's own.
+    .zIndex(isPlated ? -1 : 0)
   }
 
   /// In a section's copy in the sidebar's bottom dock (`.kitSticky(bottom: .content)`): its icon and trailing views
@@ -1406,6 +1408,9 @@ public struct SidebarRow<Icon: View, Trailing: View>: View {
     .accessibilityLabel(title)
     .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
   }
+
+  /// Whether the selection's plate is this row's: it lies under the rows around it, whose titles it passes behind.
+  private var isPlated: Bool { selection?.contains(rowValue) == true && idiom != .phone }
 
   @ViewBuilder
   private var rowBody: some View {
