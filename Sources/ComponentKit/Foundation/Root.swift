@@ -1,3 +1,4 @@
+import PlatformSound
 import SwiftUI
 
 #if os(macOS)
@@ -150,6 +151,9 @@ public enum KitLaunchOptions {
   /// `-KitShowsTooltip <title>`: the `kitHelp` tooltip with that title shows as its view appears, without a pointer
   /// over it (window captures, which can't hover).
   public static let shownTooltip = UserDefaults.standard.string(forKey: "KitShowsTooltip")
+  /// `-KitSilent YES`, or `KIT_SILENT=1` in the environment: the kit makes no sound, and the device's output isn't
+  /// touched. Always so in unit tests.
+  public static let isSilent = UserDefaults.standard.bool(forKey: "KitSilent") || SoundPlayer.isSilenced
 }
 
 struct ComponentKitRoot: ViewModifier {

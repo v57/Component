@@ -12,10 +12,16 @@ let package = Package(
   products: [.library(name: "ComponentKit", targets: ["ComponentKit"])],
   dependencies: [platform],
   targets: [
+    // Draws the interface's sounds, sample by sample. Optimized in debug builds too: a second for a sound without, 3 ms
+    // with.
+    .target(name: "ComponentSound", swiftSettings: [.unsafeFlags(["-O"], .when(configuration: .debug))]),
     .target(
       name: "ComponentKit",
       dependencies: [
+        "ComponentSound",
         .product(name: "PlatformLanguages", package: "Platform"),
+        // KitSoundEngine's output
+        .product(name: "PlatformSound", package: "Platform"),
         // KitQRScanner's camera, where there's no AVFoundation
         .product(name: "PlatformCamera", package: "Platform", condition: .when(platforms: [.android])),
       ],
@@ -23,7 +29,7 @@ let package = Package(
       // at the start of each MainActor closure handed to SwiftUI, about 1,000 of them, 7% of the kit's code. Debug
       // keeps them, so a closure that runs off the main thread still traps there.
       swiftSettings: [.unsafeFlags(["-Xfrontend", "-disable-dynamic-actor-isolation"], .when(configuration: .release))]),
-    .testTarget(name: "ComponentKitTests", dependencies: ["ComponentKit"]),
+    .testTarget(name: "ComponentKitTests", dependencies: ["ComponentKit", "ComponentSound"]),
   ])
 
 #if os(Windows) || os(Linux) || V57_ANDROID
