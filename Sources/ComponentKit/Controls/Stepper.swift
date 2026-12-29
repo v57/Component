@@ -87,9 +87,9 @@ public struct KitStepper<V: Strideable>: View {
         .contentTransition(.numericText())
       button(.increment, systemImage: "plus", enabled: canIncrement, metrics: metrics)
     }
-    .padding(2)
-    .background { CtlTrack(cornerRadius: metrics.radius + 2) }
-    .ctlFieldRing(focus != nil, cornerRadius: metrics.radius + 2)
+    .padding(metrics.inset)
+    .background { CtlTrack(cornerRadius: metrics.radius + metrics.inset) }
+    .ctlFieldRing(focus != nil, cornerRadius: metrics.radius + metrics.inset)
     .opacity(isEnabled ? 1 : 0.58)
     .fixedSize()
     .focusEffectDisabled()
@@ -162,6 +162,8 @@ enum CtlNumberText {
 }
 
 struct CtlStepperMetrics {
+  /// The track around the buttons.
+  var inset: CGFloat = 2
   var button: CGFloat
   var buttonWidth: CGFloat
   var radius: CGFloat
@@ -169,7 +171,7 @@ struct CtlStepperMetrics {
 
   init(_ idiom: KitIdiom) {
     switch idiom {
-    case .mac: (button, buttonWidth, radius, valueWidth) = (24, 24, 7, 34)
+    case .mac: (button, buttonWidth, radius, valueWidth, inset) = (24, 24, 7, 34, 3.5)
     case .pad: (button, buttonWidth, radius, valueWidth) = (32, 32, 10, 44)
     case .phone: (button, buttonWidth, radius, valueWidth) = (36, 40, 11, 48)
     case .tv: (button, buttonWidth, radius, valueWidth) = (48, 48, 14, 68)

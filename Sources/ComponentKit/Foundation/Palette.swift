@@ -123,8 +123,10 @@ extension KitColor {
   static let window = KitColor(RGBA(0xffffff), RGBA(0x1c1c1e))
   static let sidebar = KitColor(RGBA(0xebebf0), RGBA(0x18181a))
   static let panel = KitColor(RGBA(0xf1f1f4), RGBA(0x131315))
-  static let card = KitColor(RGBA(0xffffff), RGBA(0x2d2d31))
+  static let card = KitColor(RGBA(0xffffff), RGBA(0x323234))
   static let control = KitColor(RGBA(0xffffff), RGBA(0x3b3b3f))
+  static let buttonLight = KitColor(RGBA(0xffffff), .white(0.115))
+  static let grid = KitColor(RGBA(0xfdfdfd), RGBA(0x1c1c1e))
   static let raised = KitColor(RGBA(0xffffff), RGBA(0x3e3e42))
   static let elevated = KitColor(RGBA(0xffffff), RGBA(0x3a3a3f))
 
@@ -258,7 +260,7 @@ public enum Hue: String, CaseIterable, Hashable, Sendable {
     switch self {
     case .accent, .blue: RGBA(0x0a5cc2)
     case .green: RGBA(0x146c2e)
-    case .orange: RGBA(0xa34f00)
+    case .orange: RGBA(0x9e4c00)
     case .red: RGBA(0xc00012)
     case .yellow: RGBA(0x8a6d00)
     case .teal: RGBA(0x1d6f84)

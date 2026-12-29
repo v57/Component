@@ -72,7 +72,7 @@ public struct ChoiceCard<Content: View>: View {
 
   static func radius(_ idiom: KitIdiom) -> CGFloat {
     switch idiom {
-    case .mac: 12
+    case .mac: 10
     case .pad: 14
     case .phone: 16
     case .tv: 24

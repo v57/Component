@@ -48,6 +48,9 @@ struct KitButton: View {
   @Environment(\.colorScheme) private var scheme
   @Environment(\.kitInSheetFooter) private var inFooter
   @Environment(\.kitSheetFooterFills) private var fillsFooter
+  @Environment(\.kitPresentation) private var presentation
+  @Environment(\.kitMoreContrast) private var moreContrast
+  @Environment(\.contBarGround) private var barGround
   #if os(tvOS)
     @Environment(\.isFocused) private var isFocused
   #else
@@ -76,7 +79,8 @@ struct KitButton: View {
         if isLit { shape.fill(Color.primary.opacity(0.04)) }
       }
       .opacity(isEnabled || kind == .primary ? 1 : 0.58)
-      .contentShape(shape)
+      // A small one takes clicks a little past its edge.
+      .contentShape(Rectangle().inset(by: height < 28 ? -3 : 0))
       #if os(tvOS)
       .overlay {
         // The tint fills 20% more while focused.
@@ -141,7 +145,17 @@ struct KitButton: View {
         shape.fill(.kitRaised).opacity(scheme == .dark ? 0.55 : 1)
       }
     case .secondary:
-      SurfaceShape(surface: .raised, cornerRadius: radius)
+      if scheme == .dark {
+        // A step of light over whatever it is on.
+        shape.fill(KitColor.buttonLight.overBarGround(barGround))
+          .overlay { TopHighlight(shape: shape, opacity: 0.08) }
+      } else {
+        SurfaceShape(surface: .raised, cornerRadius: radius)
+          .overlay {
+            // White on a white card, it needs its own edge.
+            if presentation != .none, !moreContrast { shape.strokeBorder(.black.opacity(0.2), lineWidth: 0.75) }
+          }
+      }
     case .plain, .icon:
       shape.fill(isLit ? AnyShapeStyle(.kitHover) : AnyShapeStyle(Color.clear))
     }

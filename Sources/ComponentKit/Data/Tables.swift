@@ -551,7 +551,7 @@ public struct KitGrid<Row: Identifiable, Footer: View>: View {
       .modifier(GridDragContainer(source: dragSource) { [selection] in visible.map(\.row.id).filter(selection.contains) })
       .padding(EdgeInsets(top: 0, leading: inset, bottom: inset, trailing: inset))
     }
-    .background(.kitField, in: RoundedRectangle(cornerRadius: KitMetrics.radiusCard, style: .continuous))
+    .background { GridGround().clipShape(RoundedRectangle(cornerRadius: KitMetrics.radiusCard, style: .continuous)) }
     .clipShape(RoundedRectangle(cornerRadius: KitMetrics.radiusCard, style: .continuous))
     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { available = $0 }
     // `.edit`: a click focuses the grid whatever the Mac's keyboard navigation setting (the default interactions
@@ -577,7 +577,7 @@ public struct KitGrid<Row: Identifiable, Footer: View>: View {
     .frame(height: 28)
     .background {
       // Rows scroll under the pinned header: it takes the track's colour over the window.
-      Rectangle().fill(.kitWindow).overlay(Rectangle().fill(.kitField)).padding(.horizontal, -inset)
+      GridGround().padding(.horizontal, -inset)
     }
   }
 
@@ -1077,6 +1077,19 @@ enum KitGridDropLoader {
       }
     }
     return loaded.item
+  }
+}
+
+/// The grid's ground, its header's too: nearly white with a little of the page's hue; in dark, a well.
+private struct GridGround: View {
+  @Environment(\.colorScheme) private var scheme
+
+  var body: some View {
+    if scheme == .dark {
+      Rectangle().fill(.kitWindow).overlay(Rectangle().fill(.kitField))
+    } else {
+      Rectangle().fill(KitColor.grid).overlay(Rectangle().fill(ContSelectionTint(amount: 0.022)))
+    }
   }
 }
 
