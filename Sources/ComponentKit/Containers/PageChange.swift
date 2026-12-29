@@ -34,25 +34,28 @@ extension View {
   }
 
   /// The hue of the page that shows: its light lies behind the title (`kitPageChange` draws it), and the sidebar's
-  /// selection takes it. Put it round the split view. A red is failure's, so the selection falls back to the accent.
+  /// selection takes it. Put it round the split view. A
+  /// red is failure's, so the selection falls back to the accent; gray says nothing, so there is no light.
   ///
   /// ```swift
   /// NavigationSplitView { … } detail: { … }.kitPageHue(page.hue)
   /// ```
   public func kitPageHue(_ hue: Hue?) -> some View {
-    environment(\.kitPageHue, hue)
+    environment(\.kitPageHue, hue == .gray ? nil : hue)
   }
 
   /// The window's ground under a page, with the light of its hue (`kitPageHue`): for a page that draws its own ground,
-  /// in place of `.background(.kitWindow)`, which would cover the light.
+  /// in place of `.background(.kitWindow)`, which would cover the light. A `kitPane` has it already.
   public func kitPageGround() -> some View {
-    background { ContPageGround().ignoresSafeArea() }
+    background { ContPageGround(ground: .window).ignoresSafeArea() }
   }
 }
 
 extension EnvironmentValues {
   /// The hue of the page that shows, for the views of its window (`kitPageHue`).
   @Entry var kitPageHue: Hue? = nil
+  /// The outermost page's coordinate space: panes side by side in it share one light.
+  @Entry var contLightSpace: UUID? = nil
   /// The page the views are on, inside a `kitPageChange`; `nil` in a card (a card in a card goes with it).
   @Entry var contPage: ContPageInstance? = nil
 }
@@ -292,6 +295,7 @@ private struct ContPageFrame<Content: View>: View {
   let id: AnyHashable
   let content: Content
   @State private var page: ContPageInstance
+  @Environment(\.contLightSpace) private var lightSpace
   @Environment(\.kitPageHue) private var hue
 
   init(board: ContPageBoard, id: AnyHashable, content: Content) {
@@ -305,6 +309,7 @@ private struct ContPageFrame<Content: View>: View {
     let isLeaving = page.isLeaving
     content
       .environment(\.contPage, page)
+      .environment(\.contLightSpace, lightSpace ?? board.space)
       // A page keeps its light while it leaves.
       .environment(\.kitPageHue, page.isLeaving ? page.hue : hue)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -326,12 +331,14 @@ private struct ContPageFrame<Content: View>: View {
   }
 }
 
-private struct ContPageGround: View {
+/// A ground of a page, with its part of the page's light.
+struct ContPageGround: View {
+  let ground: KitColor
   @Environment(\.kitPageHue) private var hue
 
   var body: some View {
     ZStack {
-      Rectangle().fill(.kitWindow)
+      Rectangle().fill(ground)
       if let hue { ContPageLight(hue: hue) }
     }
   }
@@ -340,6 +347,7 @@ private struct ContPageGround: View {
 /// The light behind a page's title, in the page's hue: a small one round its icon and a wide one along the top.
 private struct ContPageLight: View {
   let hue: Hue
+  @Environment(\.contLightSpace) private var space
   @Environment(\.colorScheme) private var scheme
   @Environment(\.self) private var environment
 
@@ -348,7 +356,8 @@ private struct ContPageLight: View {
     let color = hue.color(in: environment)
     let (near, wide) = dark ? (0.22, 0.24) : (0.17, 0.19)
     GeometryReader { proxy in
-      let size = min(1520, proxy.size.width * 2)
+      let page = space.flatMap { proxy.bounds(of: .named($0)) }
+      let size = min(1520, (page?.width ?? proxy.size.width) * 2)
       ZStack {
         EllipticalGradient(
           gradient: Gradient(stops: [
@@ -359,12 +368,13 @@ private struct ContPageLight: View {
           ]), center: .center
         )
         .frame(width: size, height: size * 0.74)
+        .offset(y: -80)
         EllipticalGradient(colors: [color.opacity(near), color.opacity(0)], center: .center)
           .frame(width: min(420, size * 0.4), height: min(320, size * 0.3))
-          .offset(y: 40)
+          .offset(y: 28)
       }
-      // Its middle over the page's top edge, where the title starts.
-      .position(x: 28, y: 0)
+      // Its middle over the top edge (of the window, over a page under a title bar), where the title starts.
+      .position(x: (page?.minX ?? 0) + 28, y: min(0, page?.minY ?? 0))
     }
     .clipped()
     .allowsHitTesting(false)

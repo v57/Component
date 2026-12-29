@@ -21,7 +21,7 @@ extension View {
   /// ```
   public func kitPane(_ ground: PaneGround = .content) -> some View {
     background {
-      Rectangle().fill(ground == .content ? KitColor.window : KitColor.panel).ignoresSafeArea()
+      ContPageGround(ground: ground == .content ? .window : .panel).ignoresSafeArea()
     }
     .anchorPreference(key: ContPaneKey.self, value: .bounds) { [ContPane(ground: ground, bounds: $0)] }
   }
