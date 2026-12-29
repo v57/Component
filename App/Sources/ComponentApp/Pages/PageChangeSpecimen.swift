@@ -38,7 +38,7 @@ struct PageChangeSpecimen: View {
   var body: some View {
     SpecimenSection(
       "Pages",
-      note: "Cards slide to their place on the next page, a card that goes is closed by the one below it, and the text swaps from the clicked row outward. The toolbar's buttons move with them. Click back halfway: it turns round."
+      note: "The words change at once, and only cards both pages have slide to their place. The toolbar's buttons move with them. Click back halfway: it turns round."
     ) {
       Specimen(".kitPageChange", ground: .window, padding: 0, code: "Group { switch page { … } }.kitPageChange(page)") {
         HStack(spacing: 0) {

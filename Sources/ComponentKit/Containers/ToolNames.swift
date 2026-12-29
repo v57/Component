@@ -18,6 +18,12 @@ enum ContToolNames {
       for child in Mirror(reflecting: value).children where child.label != "action" {
         strings(child.value, &parts, depth: 0)
       }
+      // How many it counts is no part of its name: the tool stays when only that changes.
+      parts = parts.compactMap { part in
+        var name = Substring(part)
+        while let last = name.last, last.isNumber || last.isWhitespace { name = name.dropLast() }
+        return name.isEmpty ? nil : String(name)
+      }
       names.append(parts.isEmpty ? type : parts.joined(separator: " "))
       return
     }

@@ -1,9 +1,9 @@
 import SwiftUI
 
-// The page change: what is on both pages stays, what moved slides to its place, and the rest swaps where it is,
-// starting at the clicked row. Both pages stand in the view tree while it runs. The new one is measured before it shows,
-// `ContPagePlan` says which card becomes which, and two springs per page (arriving, leaving) drive every part of it, so
-// a change that turns back halfway goes on from where it is, at the speed it has.
+// The page change: the new page stands in the frame the old one goes, so nothing is ever empty and no two texts stand
+// on each other. What the eye takes for the same card (its title, its corner) and the tools on both pages slide to their
+// new places. The new page is measured before it shows, `ContPagePlan` says what comes from where, and one spring drives
+// every part. A change that turns back halfway shows the page before whole again, its cards going on from where they are.
 
 extension Animation {
   /// A page's cards and its toolbar on their way to their places on the next page.
@@ -11,10 +11,10 @@ extension Animation {
 }
 
 extension View {
-  /// Changes pages the kit's way: put it on the view that switches, with what it switches on. Cards (`KitSection`,
-  /// `.kitSurface(.card)`) and the page's own `kitToolbar` slide from where they were on the old page to where they are
-  /// on the new one, a card that went is closed by the one below it, and the text swaps in place from the clicked row
-  /// outward. Turning back halfway goes back from there.
+  /// Changes pages the kit's way: put it on the view that switches, with what it switches on. The words change in one
+  /// frame. A card (`KitSection`, `.kitSurface(.card)`) with the same title, or in the same corner, slides from where it
+  /// was on the old page to where it is on the new one, and so do the tools of the page's own `kitToolbar` that both
+  /// pages have.
   ///
   /// ```swift
   /// Group {
@@ -71,10 +71,10 @@ extension EnvironmentValues {
   /// Between a change of the id and the new page's start.
   private(set) var isTurning = false
   private var changes = 0
+  private var turns = 0
   /// A change waits for its new page's cards.
   private var awaitsCards = false
-  private var built = 0
-  /// The pages' bounds in the window, for the click's place in them.
+  /// The pages' bounds in the window.
   var frame = CGRect.zero
 
   /// When the view came on screen; `nil` while it isn't.
@@ -82,27 +82,26 @@ extension EnvironmentValues {
   /// Whether it is on screen and has stopped arriving: a stack shows a page it pushes before its change comes.
   var isShown: Bool { appeared.map { .now - $0 > .seconds(0.4) } ?? false }
 
-  /// Called as the host updates, before the new page is built: whether a page made now arrives in a change.
-  func turn(to id: AnyHashable, animated: Bool) {
+  /// Called as the host updates, before the new page is built: whether a page made now arrives in a change. Returns how
+  /// many changes there were.
+  func turn(to id: AnyHashable, animated: Bool) -> Int {
     guard let current else {
       self.current = id
-      return
+      return turns
     }
-    guard current != id else { return }
+    guard current != id else { return turns }
     self.current = id
     isTurning = animated
+    turns += 1
+    return turns
   }
+
+  /// The hue of the page that is about to go, for the light of the one that comes.
+  var hue: Hue? { pages.last { !$0.isLeaving }?.hue }
 
   func add(_ page: ContPageInstance, id: AnyHashable) {
     page.id = id
     if !pages.contains(where: { $0 === page }) { pages.append(page) }
-  }
-
-  /// Each page goes in under the one before it, which gives way. Fixed when the page is built: SwiftUI keeps a leaving
-  /// view at the depth it had.
-  func nextDepth() -> Double {
-    built += 1
-    return -Double(built)
   }
 
   func remove(_ page: ContPageInstance) { pages.removeAll { $0 === page } }
@@ -154,50 +153,26 @@ extension EnvironmentValues {
   }
 
   private func launch() {
-    guard let arriving = pages.last(where: { $0.id == current }) else {
+    guard let arriving = pages.last(where: { $0.id == current && !$0.isLeaving }) else {
       for page in pages { page.isWaiting = false }
       return
     }
-    let leaving = pages.filter { $0 !== arriving }
-    let turnsBack = !arriving.isWaiting
-    let origin = clickedPoint
     // All in one transaction: SwiftUI carries out what was set before a `withAnimation` in the middle of it, and a card
     // drawn for both could stay where it started for the whole change. What must not move says so where it is drawn.
     var transaction = Transaction(animation: .kitPage)
     transaction.contMovesPage = true
     withTransaction(transaction) {
-      if !turnsBack {
-        if let last = leaving.last(where: { !$0.isLeaving }) ?? leaving.last {
-          let moves = ContPagePlan.moves(
-            from: last.shownParts, to: arriving.parts, in: CGRect(origin: .zero, size: frame.size))
-          arriving.arrivals = moves.arriving
-          arriving.cameFrom = last
-          if !last.isLeaving { last.departures = moves.leaving }
-        }
-        arriving.isWaiting = false
+      let leaving = pages.filter { $0 !== arriving }
+      if let last = leaving.last(where: { !$0.isLeaving }) {
+        arriving.arrivals = ContPagePlan.moves(
+          from: last.shownParts, to: arriving.parts, in: CGRect(origin: .zero, size: frame.size),
+          isTurning: last.enter == 1 && last.isMoving)
       }
-      for page in pages { page.isOpaque = true }
-      arriving.isLeaving = false
+      arriving.isWaiting = false
+      arriving.isMoving = true
       arriving.enter = 1
-      arriving.leave = 0
-      arriving.wave = 0
-      for page in leaving where !page.isLeaving {
-        page.isLeaving = true
-        // Back to where it came from the way it came, or on to the next page.
-        if turnsBack, page.cameFrom === arriving { page.enter = 0 } else { page.leave = 1 }
-        // Only what is on top gives way: a page under the one that comes back is covered by it again.
-        guard page.depth > arriving.depth else { continue }
-        if page.wave == 0 { page.waveOrigin = origin }
-        page.wave = 1
-      }
+      for page in leaving { page.isLeaving = true }
     }
-  }
-
-  /// The click that changed the page, in the pages' space; a page changed by the keyboard or code starts at its
-  /// leading edge.
-  private var clickedPoint: CGPoint {
-    guard let point = KitClick.point else { return CGPoint(x: 0, y: frame.height * 0.2) }
-    return CGPoint(x: point.x - frame.minX, y: point.y - frame.minY)
   }
 }
 
@@ -207,23 +182,22 @@ extension EnvironmentValues {
   var isWaiting: Bool
   /// Its light (`kitPageHue`).
   var hue: Hue?
+  /// The next page stands in its place: it is gone from sight.
   var isLeaving = false
-  /// On its own ground during a change: the other page would show through.
-  var isOpaque = false
   /// Parts report where they are only around a change, so scrolling costs nothing.
   var isMeasuring: Bool
+  /// How far its cards and tools have come.
   var enter: Double
-  var leave = 0.0
-  /// How far the leaving page has given way, from the clicked point outward.
-  var wave = 0.0
-  var waveOrigin = CGPoint.zero
+  /// Where each came from.
   var arrivals: [UUID: ContPageMove] = [:]
-  var departures: [UUID: ContPageMove] = [:]
+  /// The hue the light had before, and whether it is still on its way from there.
+  @ObservationIgnored let hueBefore: Hue?
+  var isLightChanging: Bool
+  /// Its cards may still be on their way.
+  @ObservationIgnored var isMoving = false
   @ObservationIgnored var id: AnyHashable?
   @ObservationIgnored private weak var board: ContPageBoard?
-  @ObservationIgnored weak var cameFrom: ContPageInstance?
   @ObservationIgnored let space: UUID
-  @ObservationIgnored let depth: Double
   /// The parts by id: where each is laid out, and how far off it is drawn.
   @ObservationIgnored private var measured: [UUID: ContPagePart] = [:]
   /// The names of the tools in each toolbar group, in order.
@@ -233,10 +207,11 @@ extension EnvironmentValues {
   init(board: ContPageBoard) {
     self.board = board
     space = board.space
-    depth = board.nextDepth()
     isWaiting = board.isTurning
     isMeasuring = board.isTurning
     enter = board.isTurning ? 0 : 1
+    hueBefore = board.isTurning ? board.hue : nil
+    isLightChanging = board.isTurning
   }
 
   var parts: [ContPagePart] { ContPagePlan.named(Array(measured.values), groups: groups) }
@@ -273,14 +248,13 @@ extension EnvironmentValues {
     drawn = [:]
     groups = [:]
     if !arrivals.isEmpty { arrivals = [:] }
-    guard !isLeaving else { return }
-    cameFrom = nil
-    isOpaque = false
-    if !departures.isEmpty { departures = [:] }
+    isMoving = false
+    if isLightChanging { isLightChanging = false }
   }
 }
 
-/// How long the old page stays in the tree: past the end of its springs.
+/// How long the old page stays in the tree: past the end of the springs, so the new one is measured before it goes
+/// however busy the Mac is.
 private let contPageLife = 0.3
 
 /// A view and not a modifier: a modifier's content is one for every page in it, and a page on its way out would show
@@ -297,10 +271,11 @@ struct ContPageChange<Content: View>: View {
     // A page changed while it isn't on screen is just there: an iPhone's stack pushes it with a movement of its own.
     let shows = isActive && isAnimated && board.isShown
     let moves = shows && !reduceMotion
-    let _ = board.turn(to: id, animated: moves)
+    let turn = board.turn(to: id, animated: moves)
     ZStack {
       ContPageFrame(board: board, id: id, content: content)
-        .id(id)
+        // A page that is changed back comes anew: one on its way out has gone already.
+        .id(ContPageKey(id: id, turn: turn))
         // SwiftUI removes a page with the transition of its last update, which may have been its first: nothing here
         // may depend on how long it has been on screen. Without an animation the page goes at once.
         .transition(reduceMotion ? .opacity : .contStays)
@@ -317,6 +292,11 @@ struct ContPageChange<Content: View>: View {
     .onAppear { if board.appeared == nil { board.appeared = .now } }
     .onDisappear { board.appeared = nil }
   }
+}
+
+private struct ContPageKey: Hashable {
+  let id: AnyHashable
+  let turn: Int
 }
 
 private struct ContTurnsPageKey: TransactionKey {
@@ -373,6 +353,8 @@ private struct ContPageFrame<Content: View>: View {
 
   var body: some View {
     let isLeaving = page.isLeaving
+    // The hue changes with the id, a moment before the old page goes.
+    let hue = board.current == id ? hue : page.hue
     content
       // What a page sets as it is built (the rows it opens, the text it loads) is there from its first frame: the
       // change's animation is for the pages, not for what is in them.
@@ -380,20 +362,13 @@ private struct ContPageFrame<Content: View>: View {
       .environment(\.contPage, page)
       .environment(\.contLightSpace, lightSpace ?? board.space)
       // A page keeps its light while it leaves.
-      .environment(\.kitPageHue, page.isLeaving ? page.hue : hue)
+      .environment(\.kitPageHue, hue)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background {
-        ZStack {
-          if page.isOpaque { Rectangle().fill(.kitWindow).transition(.identity) }
-          if let hue = page.hue { ContPageLight(hue: hue) }
-        }
-        .ignoresSafeArea(edges: .vertical)
-      }
-      .mask { ContPageMask(page: page) }
-      .zIndex(page.depth)
+      .background { ContPageLight(hue: page.hue).ignoresSafeArea(edges: .vertical) }
+      .modifier(ContPageShows(page: page))
       .allowsHitTesting(!isLeaving)
       .accessibilityHidden(isLeaving)
-      .onChange(of: hue, initial: true) { if !page.isLeaving, page.hue != hue { page.hue = hue } }
+      .onChange(of: hue, initial: true) { if page.hue != hue { page.hue = hue } }
       .onAppear { board.add(page, id: id) }
       .onDisappear { board.remove(page) }
   }
@@ -407,13 +382,57 @@ struct ContPageGround: View {
   var body: some View {
     ZStack {
       Rectangle().fill(ground)
-      if let hue { ContPageLight(hue: hue) }
+      ContPageLight(hue: hue)
     }
   }
 }
 
-/// The light behind a page's title, in the page's hue: a small one round its icon and a wide one along the top.
+/// The light behind a page's title, in the page's hue: a small one round its icon and a wide one along the top. On a new
+/// page it goes from the old page's hue to its own through a paler light, so blue never turns green on its way to yellow.
 private struct ContPageLight: View {
+  let hue: Hue?
+  @Environment(\.contPage) private var page
+
+  var body: some View {
+    let before = page?.hueBefore
+    let changes = page?.isLightChanging == true && before != hue
+    let progress: Double = changes && page?.isWaiting == true ? 0 : 1
+    ZStack {
+      if changes, let before {
+        ContPageGlow(hue: before).modifier(ContPageFading(progress: progress, isComing: false))
+      }
+      if let hue {
+        ContPageGlow(hue: hue).modifier(ContPageFading(progress: progress, isComing: true))
+      }
+    }
+    .animation(.linear(duration: 0.13).kitSlowed, value: progress)
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
+  }
+}
+
+/// How much of a light shows as the page's hue changes: the old one pales, passes to the new one, and that one grows.
+private struct ContPageFading: ViewModifier, @preconcurrency Animatable {
+  var progress: Double
+  let isComing: Bool
+  var animatableData: Double {
+    get { progress }
+    set { progress = newValue }
+  }
+
+  static func opacity(at progress: Double, isComing: Bool) -> Double {
+    let pale = 0.38
+    let way = isComing ? progress : 1 - progress
+    if way >= 0.6 { return pale + (1 - pale) * (way - 0.6) / 0.4 }
+    return way <= 0.4 ? 0 : pale * (way - 0.4) / 0.2
+  }
+
+  func body(content: Content) -> some View {
+    content.opacity(Self.opacity(at: progress, isComing: isComing))
+  }
+}
+
+private struct ContPageGlow: View {
   let hue: Hue
   @Environment(\.contLightSpace) private var space
   @Environment(\.colorScheme) private var scheme
@@ -445,57 +464,31 @@ private struct ContPageLight: View {
       .position(x: (page?.minX ?? 0) + 28, y: min(0, page?.minY ?? 0))
     }
     .clipped()
-    .allowsHitTesting(false)
-    .accessibilityHidden(true)
   }
 }
 
-/// What shows of a page: none of it while it waits, all of it, or what the wave has left. A view of its own, so its
-/// timing is the mask's and never the page's under it.
-private struct ContPageMask: View {
+/// What shows of a page: none of it while it waits or once the next one stands there. A new page is nearly whole in its
+/// first frame, and whole three frames later. A view of its own, so its timing is never the page's under it.
+private struct ContPageShows: ViewModifier {
   let page: ContPageInstance
 
-  var body: some View {
-    ContPageWave(progress: page.wave, origin: page.waveOrigin, isOn: page.isOpaque)
-      .animation(ContPageWave.animation, value: page.wave)
-      .opacity(page.isWaiting ? 0 : 1)
-      .animation(nil, value: page.isWaiting)
-      .ignoresSafeArea()
+  func body(content: Content) -> some View {
+    content
+      .modifier(ContPageLit(progress: page.isWaiting ? 0 : 1, isShown: !page.isWaiting && !page.isLeaving))
+      .animation(.linear(duration: 0.06).kitSlowed, value: page.isWaiting)
   }
 }
 
-/// A page's words give way from the clicked point outward.
-private struct ContPageWave: View, @preconcurrency Animatable {
+private struct ContPageLit: ViewModifier, @preconcurrency Animatable {
   var progress: Double
-  var origin: CGPoint
-  var isOn: Bool
+  let isShown: Bool
   var animatableData: Double {
     get { progress }
     set { progress = newValue }
   }
 
-  /// The old words are there until the new ones are: a line along which they swap, at the farthest after 50 ms.
-  static let duration = 0.058
-  static let animation = Animation.linear(duration: duration).kitSlowed
-  private static let edge = 0.008 / duration
-
-  var body: some View {
-    GeometryReader { proxy in
-      let size = proxy.size
-      let reach = hypot(max(origin.x, size.width - origin.x), max(origin.y, size.height - origin.y))
-      // The hole's outer rim leaves the page exactly as its inner one gets there.
-      let soft = reach * Self.edge / (1 - Self.edge)
-      let rim = progress * (reach + soft)
-      Rectangle()
-        .fill(
-          isOn && progress > 0
-            ? AnyShapeStyle(
-              RadialGradient(
-                colors: [.clear, .black],
-                center: UnitPoint(x: origin.x / max(size.width, 1), y: origin.y / max(size.height, 1)),
-                startRadius: max(0, rim - soft), endRadius: max(0.01, rim)))
-            : AnyShapeStyle(.black))
-    }
+  func body(content: Content) -> some View {
+    content.opacity(isShown ? 0.82 + 0.18 * progress : 0).transaction { if $0.contMovesPage { $0.animation = nil } }
   }
 }
 
@@ -505,17 +498,16 @@ extension View {
   /// A card or toolbar part that takes part in the page change around it (`kitPageChange`), on `ground`. Without one
   /// it's the view on its ground.
   func contPagePart<Ground: View>(
-    _ kind: ContPagePart.Kind, isField: Bool = false,
+    _ kind: ContPagePart.Kind,
     name: @escaping @MainActor () -> ContPagePart.Name? = { nil }, tools: (@MainActor () -> [String])? = nil,
     @ViewBuilder ground: () -> Ground
   ) -> some View {
-    modifier(ContPagePartModifier(kind: kind, isField: isField, name: name, tools: tools, ground: ground()))
+    modifier(ContPagePartModifier(kind: kind, name: name, tools: tools, ground: ground()))
   }
 }
 
 private struct ContPagePartModifier<Ground: View>: ViewModifier {
   let kind: ContPagePart.Kind
-  let isField: Bool
   /// What it is on both pages, asked for only while a change measures.
   let name: @MainActor () -> ContPagePart.Name?
   /// A toolbar group's tools, asked for likewise.
@@ -527,7 +519,7 @@ private struct ContPagePartModifier<Ground: View>: ViewModifier {
     if let page {
       content
         .environment(\.contPage, kind == .toolGround ? page : nil)
-        .modifier(ContMovingPart(page: page, kind: kind, isField: isField, name: name, tools: tools, ground: ground))
+        .modifier(ContMovingPart(page: page, kind: kind, name: name, tools: tools, ground: ground))
     } else {
       content.background { ground }
     }
@@ -537,7 +529,6 @@ private struct ContPagePartModifier<Ground: View>: ViewModifier {
 private struct ContMovingPart<Ground: View>: ViewModifier {
   let page: ContPageInstance
   let kind: ContPagePart.Kind
-  let isField: Bool
   /// What it is on both pages, asked for only while a change measures.
   let name: @MainActor () -> ContPagePart.Name?
   /// A toolbar group's tools, asked for likewise.
@@ -551,108 +542,66 @@ private struct ContMovingPart<Ground: View>: ViewModifier {
     content
       .modifier(
         ContPagePose(
-          page: page, id: id, kind: kind, ground: ground, enter: page.enter, leave: page.leave,
-          arrival: page.arrivals[id] ?? .still, departure: page.departures[id] ?? .still))
+          page: page, id: id, kind: kind, ground: ground, enter: page.enter, arrival: page.arrivals[id] ?? .still))
       .onGeometryChange(for: CGRect?.self) { proxy in
         isMeasuring ? proxy.frame(in: .named(space)) : nil
       } action: { frame in
         guard let frame else { return }
         page.measure(
-          ContPagePart(id: id, kind: kind, name: name(), frame: frame, isField: isField), tools: tools?())
+          ContPagePart(id: id, kind: kind, name: name(), frame: frame), tools: tools?())
       }
       .onDisappear { page.remove(id) }
   }
 }
 
-/// Draws a part between its place on this page and its place on the other one.
+/// Draws a part between its place on the page before and its place on this one.
 private struct ContPagePose<Ground: View>: ViewModifier, @preconcurrency Animatable {
   let page: ContPageInstance
   let id: UUID
   let kind: ContPagePart.Kind
   let ground: Ground
   var enter: Double
-  var leave: Double
   let arrival: ContPageMove
-  let departure: ContPageMove
 
-  var animatableData: AnimatablePair<Double, Double> {
-    get { AnimatablePair(enter, leave) }
-    set { (enter, leave) = (newValue.first, newValue.second) }
+  var animatableData: Double {
+    get { enter }
+    set { enter = newValue }
   }
 
   func body(content: Content) -> some View {
-    let away = (1 - enter) * (1 - leave)
-    let offset = CGSize(
-      width: arrival.offset.width * away + departure.offset.width * leave,
-      height: arrival.offset.height * away + departure.offset.height * leave)
+    let away = 1 - enter
+    let offset = CGSize(width: arrival.offset.width * away, height: arrival.offset.height * away)
     let laidOut = page.frame(of: id)
-    let (grown, growing) = (arrival.growth(from: laidOut?.size), departure.growth(from: laidOut?.size))
-    let growth = CGSize(
-      width: grown.width * away + growing.width * leave, height: grown.height * away + growing.height * leave)
-    let cut = (
-      leading: arrival.cut.leading * away + departure.cut.leading * leave,
-      trailing: arrival.cut.trailing * away + departure.cut.trailing * leave)
+    let grown = arrival.growth(from: laidOut?.size)
+    let growth = CGSize(width: grown.width * away, height: grown.height * away)
     let _ = page.draw(id, offset: offset, growth: growth)
-    let frame = growth == .zero && arrival.closes.isEmpty ? nil : laidOut
-    let size = growth == .zero ? nil : frame.map {
+    let size = growth == .zero ? nil : laidOut.map {
       CGSize(width: max(0, $0.width + growth.width), height: max(0, $0.height + growth.height))
     }
     // A tool group's ground reshapes on its own: its buttons are parts themselves, each with its own way to go.
     let isGround = kind == .toolGround
     content
-      .clipShape(ContPageClip(size: isGround ? nil : size, leading: cut.leading, trailing: cut.trailing))
+      .clipShape(ContPageClip(size: isGround ? nil : size))
       .background(alignment: .topLeading) {
         ground
           .frame(width: size?.width, height: size?.height)
           .opacity(size.map { min(1, $0.height / 12) } ?? 1)
-          .background(alignment: .topLeading) {
-            if away > 0.001, let frame {
-              ForEach(Array(arrival.closes.enumerated()), id: \.offset) { _, card in
-                closing(card, above: frame.minY + offset.height, in: frame, offset: offset)
-                  .transition(.identity)
-              }
-            }
-          }
           .offset(isGround ? offset : .zero)
       }
       .offset(isGround ? .zero : offset)
-      .opacity(opacity)
+      .opacity(arrival.appears?.opacity(away: away) ?? 1)
       // The place is worked out for every frame here. Left with the start's animation, the offset went from none to its
       // first value on its own as this one took it away: the card was drawn at the end all along.
       .transaction { if $0.contMovesPage { $0.animation = nil } }
-  }
-
-  /// A part with no counterpart is gone before the ones that stay come over it, and comes once they have passed.
-  private var opacity: Double {
-    let arriving = arrival.fades ? min(1, max(0, enter * 2 - 0.4)) : 1
-    let leaving = departure.fades ? min(1, max(0, 1 - leave * 3)) : 1
-    return min(arriving, leaving)
-  }
-
-  /// A card that went: its lower edge is pushed up by this one's upper edge until nothing is left.
-  @ViewBuilder private func closing(_ card: CGRect, above edge: CGFloat, in frame: CGRect, offset: CGSize) -> some View {
-    let height = min(card.maxY, edge - KitMetrics.gutter) - card.minY
-    if height > 0 {
-      ground
-        .frame(width: card.width, height: height)
-        .opacity(min(1, height / 12))
-        .offset(x: card.minX - frame.minX - offset.width, y: card.minY - frame.minY - offset.height)
-    }
   }
 }
 
 /// A card's content inside the ground as it is now; all of it (and what it draws outside) while the card stands still.
 private struct ContPageClip: Shape {
   var size: CGSize?
-  var leading: CGFloat = 0
-  var trailing: CGFloat = 0
 
   func path(in rect: CGRect) -> Path {
     if let size { return Path(CGRect(origin: rect.origin, size: size)) }
-    guard leading > 0 || trailing > 0 else { return Path(rect.insetBy(dx: -4000, dy: -4000)) }
-    return Path(
-      CGRect(
-        x: rect.minX + leading, y: rect.minY - 20, width: max(0, rect.width - leading - trailing),
-        height: rect.height + 40))
+    return Path(rect.insetBy(dx: -4000, dy: -4000))
   }
 }

@@ -106,7 +106,7 @@ families (AppKit's font manager on the Mac, fontconfig on Linux), for an editor'
 | `Animation.kit` | The one animation for selection, pages, icons and text (smooth, 0.25 s). |
 | `.kitFast`, `.kitSlow`, `.kitSpring` | Press and hover (0.15 s); windows, sheets and the sidebar (0.35 s); things that land with a bounce. |
 | `AnyTransition.page`, `.detail`, `.row` | Screens and panels, a detail pane replacing another, a row arriving or leaving. |
-| `kitPageChange(_:)` | Changes pages: cards and toolbar buttons slide to their places on the next page, a card that goes is closed by the one below it, the text swaps from the click outward. Turning back halfway goes back from there. |
+| `kitPageChange(_:)` | Changes pages: every word changes in the first frame, and the cards and toolbar buttons both pages have slide to their places. Turning back halfway goes back from there. |
 | `kitPageHue(_:)`, `kitPageGround()` | The hue of the page that shows: a light behind its title, and the sidebar's selection. `kitPane()` carries the light; a page that draws its own ground uses `kitPageGround()` instead of `.background(.kitWindow)`. |
 | `withKitAnimation(_:_:)` | `withAnimation` with the kit's animation. |
 | `kitAnimation(_:_:)` | Animates changes of a value with the kit's animation. |
