@@ -1526,17 +1526,26 @@ struct KitMenuPresenter<MenuContent: View>: ViewModifier {
           #endif
         }
       }
-      .popover(
-        isPresented: isPresented,
-        attachmentAnchor: (point ?? clicked).map { .rect(.rect(CGRect(origin: $0, size: CGSize(width: 1, height: 1)))) } ?? .rect(.bounds)
-      ) {
-        PortableMenu(close: { isPresented.wrappedValue = false }, menu: menu)
-          .environment(\.kitMenuUnfolds, true)
-          // The menu's own card is the whole popover.
-          .presentationBackground(.clear)
-      }
+      #if os(tvOS)
+        // Apple TV has no popover: the menu comes up as a sheet (TVUnavailable), with no point to open at.
+        .popover(isPresented: isPresented) { portableMenu }
+      #else
+        .popover(
+          isPresented: isPresented,
+          attachmentAnchor: (point ?? clicked).map { .rect(.rect(CGRect(origin: $0, size: CGSize(width: 1, height: 1)))) } ?? .rect(.bounds)
+        ) { portableMenu }
+      #endif
     #endif
   }
+
+  #if !canImport(AppKit) && (!canImport(UIKit) || os(tvOS))
+    private var portableMenu: some View {
+      PortableMenu(close: { isPresented.wrappedValue = false }, menu: menu)
+        .environment(\.kitMenuUnfolds, true)
+        // The menu's own card is the whole popover.
+        .presentationBackground(.clear)
+    }
+  #endif
 
   #if !os(tvOS)
   /// The trigger: one gesture from press to release. The press opens the menu (or closes it when it is open), the
