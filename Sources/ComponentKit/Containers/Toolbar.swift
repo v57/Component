@@ -115,6 +115,7 @@ extension ToolbarItemPlacement {
 public struct KitToolbarItem<Content: View>: ToolbarContent {
   var placement: ToolbarItemPlacement
   var content: () -> Content
+  @Environment(\.contPage) private var page
 
   public init(placement: ToolbarItemPlacement = .automatic, @ViewBuilder content: @escaping () -> Content) {
     self.placement = placement
@@ -122,7 +123,10 @@ public struct KitToolbarItem<Content: View>: ToolbarContent {
   }
 
   public var body: some ToolbarContent {
-    ToolbarItem(placement: placement) { ContToolbarItemWidth(content: content()) }.kitToolbarItem()
+    // A page on its way out takes its items with it at once: the bar has the new page's.
+    if page?.isLeaving != true {
+      ToolbarItem(placement: placement) { ContToolbarItemWidth(content: content()) }.kitToolbarItem()
+    }
   }
 }
 

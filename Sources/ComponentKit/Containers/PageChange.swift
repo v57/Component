@@ -30,7 +30,7 @@ extension View {
   /// terminal), leave `id` the same for those. Reduce Motion crossfades; an inactive window changes at once, and so
   /// does one with `isAnimated` off (an app's own setting).
   public func kitPageChange<ID: Hashable>(_ id: ID, isAnimated: Bool = true) -> some View {
-    modifier(ContPageChange(id: AnyHashable(id), isAnimated: isAnimated))
+    ContPageChange(id: AnyHashable(id), isAnimated: isAnimated, content: self)
   }
 
   /// The hue of the page that shows: its light lies behind the title (`kitPageChange` draws it), and the sidebar's
@@ -116,7 +116,7 @@ extension EnvironmentValues {
       isTurning = false
       launch()
       Task {
-        await kitSleep(for: .seconds(ContPageChange.life * KitLaunchOptions.slowMotion))
+        await kitSleep(for: .seconds(contPageLife * KitLaunchOptions.slowMotion))
         guard change == changes else { return }
         for page in pages { page.settle() }
       }
@@ -245,17 +245,20 @@ extension EnvironmentValues {
   }
 }
 
-struct ContPageChange: ViewModifier {
+/// How long the old page stays in the tree: past the end of its springs.
+private let contPageLife = 0.3
+
+/// A view and not a modifier: a modifier's content is one for every page in it, and a page on its way out would show
+/// the new one's data.
+struct ContPageChange<Content: View>: View {
   let id: AnyHashable
   let isAnimated: Bool
+  let content: Content
   @State private var board = ContPageBoard()
   @Environment(\.kitWindowIsActive) private var isActive
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-  /// How long the old page stays in the tree: past the end of its springs.
-  static let life = 0.3
-
-  func body(content: Content) -> some View {
+  var body: some View {
     // A page changed while it isn't on screen is just there: an iPhone's stack pushes it with a movement of its own.
     let shows = isActive && isAnimated && board.isShown
     let moves = shows && !reduceMotion
@@ -263,15 +266,31 @@ struct ContPageChange: ViewModifier {
     ZStack {
       ContPageFrame(board: board, id: id, content: content)
         .id(id)
-        .transition(
-          moves ? .contStays : shows ? .opacity : .identity)
+        // SwiftUI removes a page with the transition of its last update, which may have been its first: nothing here
+        // may depend on how long it has been on screen. Without an animation the page goes at once.
+        .transition(reduceMotion ? .opacity : .contStays)
     }
     .coordinateSpace(.named(board.space))
     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [board] in board.frame = $0 }
-    .animation(shows ? .linear(duration: (moves ? Self.life : 0.12) * KitLaunchOptions.slowMotion) : nil, value: id)
+    .transaction(value: id) {
+      $0.animation = shows ? .linear(duration: (moves ? contPageLife : 0.12) * KitLaunchOptions.slowMotion) : nil
+      $0.contTurnsPage = shows
+    }
     .onChange(of: id) { board.start() }
     .onAppear { if board.appeared == nil { board.appeared = .now } }
     .onDisappear { board.appeared = nil }
+  }
+}
+
+private struct ContTurnsPageKey: TransactionKey {
+  static let defaultValue = false
+}
+
+extension Transaction {
+  /// The update in which a page changes for another.
+  fileprivate var contTurnsPage: Bool {
+    get { self[ContTurnsPageKey.self] }
+    set { self[ContTurnsPageKey.self] = newValue }
   }
 }
 
@@ -308,6 +327,9 @@ private struct ContPageFrame<Content: View>: View {
   var body: some View {
     let isLeaving = page.isLeaving
     content
+      // What a page sets as it is built (the rows it opens, the text it loads) is there from its first frame: the
+      // change's animation is for the pages, not for what is in them.
+      .transaction { if $0.contTurnsPage { $0.animation = nil } }
       .environment(\.contPage, page)
       .environment(\.contLightSpace, lightSpace ?? board.space)
       // A page keeps its light while it leaves.

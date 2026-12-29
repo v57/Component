@@ -139,3 +139,90 @@ struct PageChangeTests {
     #expect(ContinuousClock.now - start < .milliseconds(60))
   }
 }
+
+#if canImport(AppKit)
+  import AppKit
+
+  /// What the pages of a `kitPageChange` in a window went through.
+  @MainActor @Observable final class PageProbe {
+    var id = "first"
+    @ObservationIgnored var gone: [String] = []
+    /// Every page's instance with the names it was drawn with.
+    @ObservationIgnored var drawn: [UUID: Set<String>] = [:]
+    @ObservationIgnored var filledWithAnimation: [String: Bool] = [:]
+  }
+
+  private struct ProbePage: View {
+    let name: String
+    let probe: PageProbe
+    @State private var isFilled = false
+    @State private var instance = UUID()
+
+    var body: some View {
+      let _ = probe.drawn[instance, default: []].insert(name)
+      Text(isFilled ? name : "")
+        .transaction(value: isFilled) { probe.filledWithAnimation[name] = $0.animation != nil }
+        .onChange(of: name, initial: true) { isFilled = true }
+        .onDisappear { probe.gone.append(name) }
+    }
+  }
+
+  private struct ProbeWindow: View {
+    let probe: PageProbe
+
+    var body: some View {
+      ProbePage(name: probe.id, probe: probe).kitPageChange(probe.id)
+    }
+  }
+
+  @Suite("Page change in a window", .serialized) @MainActor
+  struct PageChangeWindowTests {
+    private func show(_ probe: PageProbe) -> NSWindow {
+      _ = NSApplication.shared
+      let window = NSWindow(
+        contentRect: CGRect(x: -4000, y: 100, width: 300, height: 200), styleMask: [.borderless], backing: .buffered,
+        defer: false)
+      window.isReleasedWhenClosed = false
+      window.contentView = NSHostingView(rootView: ProbeWindow(probe: probe))
+      window.orderFront(nil)
+      return window
+    }
+
+    /// The page's transition was the one of its first update, "not shown yet", and it went at once.
+    @Test("The old page stays for the change, then goes") func staysForTheChange() async throws {
+      let probe = PageProbe()
+      let window = show(probe)
+      defer { window.orderOut(nil) }
+      try await Task.sleep(for: .milliseconds(600))
+      probe.id = "second"
+      try await Task.sleep(for: .milliseconds(60))
+      #expect(probe.gone.isEmpty)
+      for _ in 0..<200 where probe.gone.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+      #expect(probe.gone == ["first"])
+      // Each page kept its own data to the end.
+      #expect(Set(probe.drawn.values) == [["first"], ["second"]])
+    }
+
+    /// An iPhone's stack shows a page before its change comes, and moves it in itself.
+    @Test("A page that just came on screen is changed at once") func justArrived() async throws {
+      let probe = PageProbe()
+      let window = show(probe)
+      defer { window.orderOut(nil) }
+      try await Task.sleep(for: .milliseconds(50))
+      probe.id = "second"
+      try await Task.sleep(for: .milliseconds(100))
+      #expect(probe.gone == ["first"])
+    }
+
+    /// A table that opens its groups as it is built slid them open over each other.
+    @Test("What a page fills in as it is built doesn't move") func filling() async throws {
+      let probe = PageProbe()
+      let window = show(probe)
+      defer { window.orderOut(nil) }
+      try await Task.sleep(for: .milliseconds(600))
+      probe.id = "second"
+      try await Task.sleep(for: .milliseconds(100))
+      #expect(probe.filledWithAnimation["second"] == false)
+    }
+  }
+#endif
