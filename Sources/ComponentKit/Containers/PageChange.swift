@@ -75,12 +75,12 @@ extension EnvironmentValues {
   /// The pages' bounds in the window, for the click's place in them.
   var frame = CGRect.zero
 
-  /// Called as the host updates, before the new page is built: whether a page made now arrives in a change.
   /// When the view came on screen; `nil` while it isn't.
   var appeared: ContinuousClock.Instant?
   /// Whether it is on screen and has stopped arriving: a stack shows a page it pushes before its change comes.
   var isShown: Bool { appeared.map { .now - $0 > .seconds(0.4) } ?? false }
 
+  /// Called as the host updates, before the new page is built: whether a page made now arrives in a change.
   func turn(to id: AnyHashable, animated: Bool) {
     guard let current else {
       self.current = id
