@@ -7,7 +7,7 @@ import SwiftUI
 
 extension Animation {
   /// A page's cards and its toolbar on their way to their places on the next page.
-  static let kitPage = Animation.smooth(duration: 0.16).kitSlowed
+  static let kitPage = Animation.smooth(duration: 0.14).kitSlowed
 }
 
 extension View {
@@ -27,9 +27,10 @@ extension View {
   /// ```
   ///
   /// The view gets `id` as its identity: where one screen shows every item and must keep its state (an editor, a
-  /// terminal), leave `id` the same for those. Reduce Motion crossfades; an inactive window changes at once.
-  public func kitPageChange<ID: Hashable>(_ id: ID) -> some View {
-    modifier(ContPageChange(id: AnyHashable(id)))
+  /// terminal), leave `id` the same for those. Reduce Motion crossfades; an inactive window changes at once, and so
+  /// does one with `isAnimated` off (an app's own setting).
+  public func kitPageChange<ID: Hashable>(_ id: ID, isAnimated: Bool = true) -> some View {
+    modifier(ContPageChange(id: AnyHashable(id), isAnimated: isAnimated))
   }
 
   /// The hue of the page that shows: its light lies behind the title (`kitPageChange` draws it), and the sidebar's
@@ -243,6 +244,7 @@ extension EnvironmentValues {
 
 struct ContPageChange: ViewModifier {
   let id: AnyHashable
+  let isAnimated: Bool
   @State private var board = ContPageBoard()
   @Environment(\.kitWindowIsActive) private var isActive
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -252,7 +254,7 @@ struct ContPageChange: ViewModifier {
 
   func body(content: Content) -> some View {
     // A page changed while it isn't on screen is just there: an iPhone's stack pushes it with a movement of its own.
-    let shows = isActive && board.isShown
+    let shows = isActive && isAnimated && board.isShown
     let moves = shows && !reduceMotion
     let _ = board.turn(to: id, animated: moves)
     ZStack {
@@ -370,7 +372,7 @@ private struct ContPageLight: View {
   }
 }
 
-/// The old page gives way from the clicked point outward: a soft-edged hole that grows over it.
+/// The old page gives way from the clicked point outward: a hole that grows over it.
 struct ContPageWave: ViewModifier, @preconcurrency Animatable {
   var progress: Double
   var origin: CGPoint
@@ -380,10 +382,10 @@ struct ContPageWave: ViewModifier, @preconcurrency Animatable {
     set { progress = newValue }
   }
 
-  /// The first words are gone after 20 ms, the farthest start 50 ms later.
-  static let duration = 0.07
+  /// The old words are there until the new ones are: a line along which they swap, at the farthest after 50 ms.
+  static let duration = 0.058
   static let animation = Animation.linear(duration: duration).kitSlowed
-  private static let edge = 0.02 / duration
+  private static let edge = 0.008 / duration
 
   func body(content: Content) -> some View {
     content.mask {

@@ -126,7 +126,7 @@ extension KitColor {
   static let card = KitColor(RGBA(0xffffff), RGBA(0x2d2d31))
   static let control = KitColor(RGBA(0xffffff), RGBA(0x3b3b3f))
   static let raised = KitColor(RGBA(0xffffff), RGBA(0x3e3e42))
-  static let elevated = KitColor(RGBA(0xffffff), RGBA(0x323236))
+  static let elevated = KitColor(RGBA(0xffffff), RGBA(0x3a3a3f))
 
   /// The selection in a list that hasn't the keyboard, and what the accent tints in one that has.
   static let selectionIdle = KitColor(RGBA(0xe8e8ed), RGBA(0x424244))

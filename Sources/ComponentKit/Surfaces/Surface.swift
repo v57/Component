@@ -93,11 +93,12 @@ struct SurfaceShape: View {
         }
         .shadow(color: .black.opacity(dark ? 0 : 0.14), radius: 1, y: 1)
     case .floating:
+      // No shadow shows on black: what floats is lighter there and catches light on its edge.
       shape.fill(.kitElevated)
         .overlay {
-          shape.strokeBorder(dark ? Color.white.opacity(0.1) : Color.black.opacity(0.14), lineWidth: 0.5)
+          shape.strokeBorder(dark ? Color.white.opacity(0.17) : Color.black.opacity(0.14), lineWidth: 0.5)
         }
-        .overlay { if dark { TopHighlight(shape: shape, opacity: 0.12) } }
+        .overlay { if dark { TopHighlight(shape: shape, opacity: 0.2) } }
         .kitFloatShadow(scheme)
     case .field:
       shape.fill(KitColor.field.overBarGround(barGround))
