@@ -25,11 +25,11 @@ public struct LineCounts: View {
       HStack(spacing: 6) {
         if added > 0 || showsBoth {
           Text("+\(added)").foregroundStyle(Hue.green.text)
-            .contentTransition(.numericText(value: Double(added)))
+            .contRolls(added, .numericText(value: Double(added)))
         }
         if removed > 0 || showsBoth {
           Text("−\(removed)").foregroundStyle(Hue.red.text)
-            .contentTransition(.numericText(value: Double(removed)))
+            .contRolls(removed, .numericText(value: Double(removed)))
         }
       }
       .font(.system(size: size, design: .monospaced))
@@ -165,7 +165,7 @@ public struct ProgressRow: View {
     HStack(spacing: 6) {
       MicroBar(value: value, hue: isActive ? .accent : .gray, width: idiom == .phone ? 40 : 36)
       Text("\(percent)%")
-        .contentTransition(.numericText(value: Double(percent)))
+        .contentTransition(.identity)
         .frame(minWidth: 28, alignment: .trailing)
     }
     .font(.system(size: badgeFigureSize(idiom), weight: .semibold).monospacedDigit())

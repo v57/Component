@@ -17,8 +17,8 @@ public enum KitEffect: Hashable, Sendable {
 
   // Flourishes: pieces that leave the view or land on it
 
-  /// Worth celebrating (published, all tests passed, inbox zero): confetti is thrown from the view's top edge, half of it
-  /// behind the view, turns over and falls.
+  /// Worth celebrating (published, all tests passed, inbox zero): confetti is thrown from the view's top edge, turns over
+  /// and falls.
   case burst
   /// Earned (a streak, an achievement, points): the symbol sprays up from the view's top edge in an arc and falls
   /// back. `.fountain("star.fill", .yellow)`.
@@ -124,12 +124,6 @@ struct EffectModifier<V: Equatable>: ViewModifier {
           let move = EffectMove(effect, at: moving, size: proxy.size)
           return content.scaleEffect(move.scale).rotationEffect(.degrees(move.angle)).offset(x: move.x, y: move.y)
         }
-        .background {
-          if let time, effect == .burst, !reduceMotion {
-            EffectDrawing(
-              effect: effect, time: time, amount: amount, cornerRadius: cornerRadius, reduceMotion: false, isBehind: true)
-          }
-        }
         .overlay {
           if let time {
             EffectDrawing(
@@ -214,8 +208,6 @@ private struct EffectDrawing: View {
   let amount: Int
   let cornerRadius: CGFloat
   let reduceMotion: Bool
-  /// The part of it behind the view: half of the confetti.
-  var isBehind = false
 
   private let spread: CGFloat = 130
 
@@ -394,7 +386,7 @@ private struct EffectDrawing: View {
   /// What was added rises over the view's end.
   private func count(in context: GraphicsContext, _ rect: CGRect, _ name: String, _ hue: Hue) {
     let u = time / 0.72
-    let point = CGPoint(x: rect.maxX - 6, y: rect.minY + 2 + keys(u, [8, -5, -8, -18], at: [0, 0.24, 0.6, 1]))
+    let point = CGPoint(x: rect.maxX - 6, y: rect.minY + 2 + keys(u, [4, -3, -4, -8], at: [0, 0.24, 0.6, 1]))
     let scale = keys(u, [0.6, 1.12, 1, 1], at: [0, 0.24, 0.6, 1])
     let opacity = keys(u, [0.6, 1, 1, 0], at: [0, 0.24, 0.6, 1])
     guard name == "plus" else {
@@ -417,11 +409,13 @@ private struct EffectDrawing: View {
     let t = max(0, (u - 0.1) / 0.9)
     let q = t * t * (3 - 2 * t) * 0.6 + t * 0.4
     let crouch = min(1, u / 0.1)
+    let grow = 0.4 + 0.6 * min(1, time / 0.07)
     symbol(
       in: context, name, hue, size: 15,
       at: CGPoint(
         x: rect.maxX - 14 - 4 * crouch + 116 * q, y: rect.midY + 3 * crouch - 96 * pow(q, 1.2)),
-      opacity: t > 0.62 ? (1 - t) / 0.38 : 1, scale: CGSize(width: 1.05 - 0.35 * q, height: 1.05 - 0.35 * q),
+      // It grows out of the button's own glyph.
+      opacity: t > 0.62 ? (1 - t) / 0.38 : 1, scale: CGSize(width: grow * (1.05 - 0.35 * q), height: grow * (1.05 - 0.35 * q)),
       angle: -18 * q)
   }
 
@@ -517,11 +511,10 @@ private struct EffectDrawing: View {
     return path
   }
 
-  /// Thrown from one place on the view's top edge: pieces in three sizes rise, spread, turn over and fall, every other
-  /// one behind the view.
+  /// Thrown from one place on the view's top edge: pieces in three sizes rise, spread, turn over and fall.
   private func confetti(in context: GraphicsContext, _ rect: CGRect) {
     let hues: [Hue] = [.accent, .yellow, .accent, .orange, .pink]
-    for i in 0..<54 where i.isMultiple(of: 2) != isBehind {
+    for i in 0..<54 {
       let n = Double(i)
       let q = (n * 0.618).truncatingRemainder(dividingBy: 1) * 2 - 1
       let k = (n * 0.755).truncatingRemainder(dividingBy: 1)

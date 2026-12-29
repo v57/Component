@@ -11,6 +11,9 @@ extension Animation {
   /// row itself settles into its place with `.kit`.
   public static let kitSpring = Animation.spring(response: 0.35, dampingFraction: 0.68).kitSlowed
 
+  /// The selection of a small control on its way to the segment or tab that is pressed.
+  static let kitGlide = Animation.smooth(duration: 0.13).kitSlowed
+
   /// Under `-KitSlowMotion`, that many times as long.
   var kitSlowed: Animation {
     KitLaunchOptions.slowMotion > 1 ? speed(1 / KitLaunchOptions.slowMotion) : self
@@ -58,6 +61,37 @@ private struct KitAppearDelay: ViewModifier {
         await kitSleep(for: delay)
         guard !Task.isCancelled else { return }
         withKitAnimation { isShown = true }
+      }
+  }
+}
+
+extension View {
+  /// A figure that rolls to its new value, unless it changed less than a second ago: one that runs would never stand
+  /// still to be read.
+  func contRolls<V: Equatable>(_ value: V, _ transition: ContentTransition = .numericText()) -> some View {
+    modifier(ContRoll(value: value, transition: transition))
+  }
+}
+
+private struct ContRoll<V: Equatable>: ViewModifier {
+  let value: V
+  let transition: ContentTransition
+  @State private var last = Last()
+
+  /// Written while the view updates, so not observed.
+  final class Last {
+    var changed: ContinuousClock.Instant?
+  }
+
+  func body(content: Content) -> some View {
+    content
+      .contentTransition(transition)
+      .transaction(value: value) { transaction in
+        if let changed = last.changed, ContinuousClock.now - changed < .seconds(1) {
+          transaction.animation = nil
+          transaction.disablesAnimations = true
+        }
+        last.changed = .now
       }
   }
 }

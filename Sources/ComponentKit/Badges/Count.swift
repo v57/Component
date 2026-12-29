@@ -55,7 +55,7 @@ public struct Count: View {
       .foregroundStyle(meaning.hue.map { AnyShapeStyle($0.text) } ?? AnyShapeStyle(.kitSecondary))
       .lineLimit(1)
       .fixedSize()
-      .contentTransition(value.map { .numericText(value: $0) } ?? .opacity)
+      .contRolls(text, value.map { .numericText(value: $0) } ?? .identity)
       .animation(.kit, value: text)
       .opacity(isEnabled ? 1 : 0.58)
   }
@@ -85,17 +85,17 @@ public struct SyncCounts: View {
       if changes > 0 {
         HStack(spacing: 4) {
           Circle().fill(Hue.orange.fill).frame(width: size * 0.64, height: size * 0.64)
-          Text("\(changes)").contentTransition(.numericText(value: Double(changes)))
+          Text("\(changes)").contRolls(changes, .numericText(value: Double(changes)))
         }
         .foregroundStyle(Hue.orange.text)
       }
       if ahead > 0 {
         Text("↑\(ahead)").foregroundStyle(Hue.orange.text)
-          .contentTransition(.numericText(value: Double(ahead)))
+          .contRolls(ahead, .numericText(value: Double(ahead)))
       }
       if behind > 0 {
         Text("↓\(behind)").fontWeight(.medium).foregroundStyle(.kitSecondary)
-          .contentTransition(.numericText(value: Double(behind)))
+          .contRolls(behind, .numericText(value: Double(behind)))
       }
     }
     .font(.system(size: size, weight: .semibold).monospacedDigit())

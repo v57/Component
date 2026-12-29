@@ -82,7 +82,7 @@ public struct KitStatCard: View {
         Text(value)
           .font(.system(size: idiom.size(24, touch: 26), weight: .bold))
           .monospacedDigit()
-          .contentTransition(.numericText())
+          .contRolls(value)
           .lineLimit(1)
           .minimumScaleFactor(0.6)
         if let delta {

@@ -212,7 +212,7 @@ public struct MeterTile: View {
     HStack(spacing: 10) {
       LiveIcon(systemImage: systemImage, hue: hue, status: status, size: 28)
       VStack(alignment: .leading, spacing: 0) {
-        Text(value).kitFont(.title3).monospacedDigit().contentTransition(.numericText())
+        Text(value).kitFont(.title3).monospacedDigit().contRolls(value)
         Text(label).kitFont(.caption)
       }
     }

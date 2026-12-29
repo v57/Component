@@ -135,7 +135,7 @@ public struct KitProgressEstimate: View {
       .monospacedDigit()
       .lineLimit(1)
       .fixedSize()
-      .contentTransition(.numericText())
+      .contentTransition(.identity)
   }
 
   /// What the line says without an estimate.
