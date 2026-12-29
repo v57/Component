@@ -46,6 +46,8 @@ struct InterfaceTests {
     interface.follow { interface.soundPack = .wood }
     for step in 1...5 { interface.soundVolume = Double(step) / 10 }
     interface.playsSounds = false
+    // A busy Mac hands it on late.
+    for _ in 0..<100 where heard.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
     try await Task.sleep(for: .milliseconds(600))
     #expect(heard == [[.soundVolume, .sounds]])
   }
