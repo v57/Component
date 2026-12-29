@@ -89,7 +89,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable, Sendable {
     case .liveIcon: String(localized: "Live Icon")
     case .workStatus: String(localized: "Work Status")
     case .effects: String(localized: "Effects")
-    case .sounds: String(localized: "Sounds & Animations")
+    case .sounds: String(localized: "Sounds & Motion")
     case .buttons: String(localized: "Buttons")
     case .toggles: String(localized: "Toggles & Chips")
     case .segmented: String(localized: "Segmented")

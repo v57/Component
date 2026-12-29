@@ -4,7 +4,7 @@ import SwiftUI
 /// much is heard and how loud, and animations on or off.
 ///
 /// ```swift
-/// SettingsPane("Sounds & Animations", systemImage: "speaker.wave.2", hue: .pink) { KitInterfaceSettings() }
+/// SettingsPane("Sounds & Motion", systemImage: "speaker.wave.2", hue: .pink) { KitInterfaceSettings() }
 /// ```
 public struct KitInterfaceSettings: View {
   private var interface: KitInterface
@@ -124,7 +124,7 @@ public struct KitInterfacePane: View {
   }
 
   public var body: some View {
-    SettingsPane("Sounds & Animations", systemImage: "speaker.wave.2", hue: .pink, section: section, id: id) {
+    SettingsPane("Sounds & Motion", systemImage: "speaker.wave.2", hue: .pink, section: section, id: id) {
       KitInterfaceSettings(isShared: isShared)
     }
   }
