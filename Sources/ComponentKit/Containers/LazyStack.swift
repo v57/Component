@@ -507,7 +507,19 @@ final class ContLazyModel {
     }
   }
 
+  /// A row or two that the user added or removed.
+  private func sayChange(to ids: [AnyHashable]) {
+    let count = ids.count - slots.count
+    guard !slots.isEmpty, count != 0, abs(count) <= 2, !ContUnfolding.isNow, !ContDragActivity.shared.isDragging,
+      KitSound.isAnswering
+    else { return }
+    let (old, new) = (Set(slots.map(\.id)), Set(ids))
+    if count > 0, old.isSubset(of: new) { KitSound.play(.insert) }
+    if count < 0, new.isSubset(of: old) { KitSound.play(.remove) }
+  }
+
   func setItems(_ ids: [AnyHashable], pinned: Set<AnyHashable> = [], spacing: CGFloat, parent: ContLazyParent?) {
+    sayChange(to: ids)
     if insertionAnimation != nil, !slots.isEmpty {
       // The stack made slots for the new views as it drew them: new is what the last items didn't have.
       let previous = Set(slots.map(\.id))

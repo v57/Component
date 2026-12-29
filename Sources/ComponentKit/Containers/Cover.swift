@@ -94,12 +94,12 @@ struct ContCover<Cover: View>: ViewModifier {
         return
       }
       if let host, window?.windowScene === scene {
-        host.rootView = root
+        host.rootView = AnyView(root.contFollowsAnimates())
         return
       }
       hide()
       let window = UIWindow(windowScene: scene)
-      let host = UIHostingController(rootView: root)
+      let host = UIHostingController(rootView: AnyView(root.contFollowsAnimates()))
       host.view.backgroundColor = .clear
       window.windowLevel = .alert + 2
       window.backgroundColor = .clear

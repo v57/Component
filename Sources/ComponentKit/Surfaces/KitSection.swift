@@ -186,6 +186,7 @@ public struct KitSection<Icon: View, Meta: View, Content: View, Accessory: View>
       return
     }
     ContUnfolding.note()
+    KitSound.play(ownExpanded ? .collapse : .expand)
     withKitAnimation(.kitFold) { ownExpanded.toggle() }
     isExpanded?.wrappedValue = ownExpanded
   }

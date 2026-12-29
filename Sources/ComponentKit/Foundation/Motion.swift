@@ -99,7 +99,7 @@ private struct ContRoll<V: Equatable>: ViewModifier {
 /// Runs `body` with the kit's animation: `withKitAnimation { selection = item }`.
 @MainActor
 public func withKitAnimation<Result>(_ animation: Animation = .kit, _ body: () throws -> Result) rethrows -> Result {
-  try withAnimation(animation, body)
+  try withAnimation(KitInterface.shared.animates ? animation : nil, body)
 }
 
 /// `try? await Task.sleep(for:)`, kept out of line: the sleep's clock and continuation code is emitted once here

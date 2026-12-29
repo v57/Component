@@ -104,13 +104,17 @@ public struct KitPalette<Scope: View, Content: View>: View {
         .textFieldStyle(.plain)
         .font(.system(size: idiom.size(17, touch: 20)))
         .focused($isFocused)
-        .onSubmit { nav.activate() }
+        .onSubmit {
+          KitSound.play(.menuPick)
+          nav.activate()
+        }
         .onKeyPress(keys: [.upArrow, .downArrow, .escape]) { press in
           if press.key == .escape {
             guard let dismiss else { return .ignored }
             dismiss()
           } else {
             nav.move(by: press.key == .upArrow ? -1 : 1)
+            KitSound.play(.tick)
           }
           return .handled
         }

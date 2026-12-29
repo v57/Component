@@ -102,6 +102,7 @@ import SwiftUI
     isMuted = false
     guard ContCarry.isPlain, (values?.count ?? 1) == 1, let home = value, home != row else { return }
     hasOpened = false
+    if ContCarry.follows { KitSound.play(.select) }
     carry(to: row)
     ContCarry.begin { [weak self] point in
       guard let self else { return }
@@ -110,6 +111,7 @@ import SwiftUI
     } ended: { [weak self] opens in
       guard let self else { return }
       let target = opens && carried != home ? carried : nil
+      if target != nil, !ContCarry.follows { KitSound.play(.select) }
       isMuted = target == nil
       // The click comes with this event, after it: what it doesn't open (the pointer went on to another row) opens now.
       DispatchQueue.main.async {

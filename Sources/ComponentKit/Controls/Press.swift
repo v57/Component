@@ -40,6 +40,7 @@ private struct ContPress<S: Shape>: ViewModifier {
   /// Known from its first press on: a sheet it opens grows out of it.
   @State private var source: KitClick.Source?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.kitIsSilent) private var isSilent
 
   func body(content: Content) -> some View {
     #if os(tvOS)
@@ -72,6 +73,8 @@ private struct ContPress<S: Shape>: ViewModifier {
     if self.source == nil { self.source = source }
     KitClick.press(source)
     guard isPressed else { return release() }
+    // What has a ground of its own is a button; rows, segments and switches say what they did.
+    if shade != nil, !isSilent { KitSound.play(.press) }
     since = .now
     withAnimation(.timingCurve(0.3, 0.6, 0.4, 1, duration: 0.06).kitSlowed) { isDown = true }
   }

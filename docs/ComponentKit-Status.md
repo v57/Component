@@ -1,6 +1,6 @@
 # ComponentKit: Status and badges
 
-How the kit shows work, events and small facts: `WorkStatus`, live icons, effects, counts, chips and progress. Part
+How the kit shows work, events and small facts: `WorkStatus`, live icons, effects, sounds, counts, chips and progress. Part
 of [ComponentKit](ComponentKit.md).
 
 <!-- platforms: macos ios linux=partial windows=partial android=planned -->
@@ -173,3 +173,35 @@ KitProgressEstimate(status: upload.status, startedAt: upload.started)
 - [Foundation](ComponentKit-Foundation.md): hues, tokens and motion the status views use.
 - [Containers](ComponentKit-Containers.md): sections, rows and sheets that take a `status:`.
 - [Data](ComponentKit-Data.md): run blocks, which carry a run's status in their live icon.
+
+## Sounds
+
+The kit's controls and effects make sounds by themselves: a switch, a sheet, a row added, a push that worked. They are
+drawn in Swift, with no files, in ten packs (`KitSoundPack`: Studio, Glass, Felt, Wood, Keys, Strings, Kalimba, Water,
+Paper, Analog). Every event (`KitSoundEvent`) means the same in each. How much is heard is the user's choice
+(`KitSoundAmount`): results only, moments too (the default), or every touch.
+
+An app says only what the kit can't know:
+
+```swift
+KitSound.play(.connect)      // the server answered
+KitSound.play(.unlock)
+```
+
+`KitInterfacePane` is the pane for sounds and animations every app shows in its settings; `KitInterface.shared` holds
+the choices. With a vault, `VaultInterface.follow(vault)` (VaultUI) shares them: the pack with all the user's devices, the
+rest with the apps of the same device.
+
+```swift
+KitSettings(selection: $pane) {
+  SettingsPane("General", systemImage: "gearshape") { … }
+  KitInterfacePane()
+}
+```
+
+Sounds follow the silent switch on iPhone and iPad and leave other apps' audio alone. They play on Apple platforms; on the
+others the kit is silent so far. `-KitSilent YES`, or `KIT_SILENT=1` in the environment, keeps a process quiet: use it for
+tests and captures.
+
+With animations off everything changes at once, SwiftUI's own animations below `.componentKit()` included; progress still
+shows. A view that draws a movement on a clock of its own reads `@Environment(\.kitAnimates)`.

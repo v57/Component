@@ -51,7 +51,7 @@ enum Area: String, CaseIterable, Identifiable {
 /// One page of the catalog. The raw value is the id `--page` takes.
 enum Page: String, CaseIterable, Identifiable, Hashable, Sendable {
   case colours, hues, type, surfaces, motion, metrics, appleTV = "apple-tv"
-  case liveIcon = "live-icon", workStatus = "work-status", effects
+  case liveIcon = "live-icon", workStatus = "work-status", effects, sounds
   case buttons, toggles, segmented, menus, tabs, fields, search, stepper, keycaps, choiceCards = "choice-cards"
   case counts, chips, refs, lineCounts = "line-counts", avatars
   case sections, sidebar, stickySections = "sticky-sections", toolbar, window, inspector, forms, sheets, feedback, tooltips, dragDrop = "drag-drop"
@@ -66,7 +66,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable, Sendable {
   var area: Area {
     switch self {
     case .colours, .hues, .type, .surfaces, .motion, .metrics, .appleTV: .foundations
-    case .liveIcon, .workStatus, .effects: .status
+    case .liveIcon, .workStatus, .effects, .sounds: .status
     case .buttons, .toggles, .segmented, .menus, .tabs, .fields, .search, .stepper, .keycaps, .choiceCards: .controls
     case .counts, .chips, .refs, .lineCounts, .avatars: .badges
     case .sections, .sidebar, .stickySections, .toolbar, .window, .inspector, .forms, .sheets, .feedback, .tooltips, .dragDrop:
@@ -89,6 +89,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable, Sendable {
     case .liveIcon: String(localized: "Live Icon")
     case .workStatus: String(localized: "Work Status")
     case .effects: String(localized: "Effects")
+    case .sounds: String(localized: "Sounds & Animations")
     case .buttons: String(localized: "Buttons")
     case .toggles: String(localized: "Toggles & Chips")
     case .segmented: String(localized: "Segmented")
@@ -149,6 +150,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable, Sendable {
     case .liveIcon: "circle.dashed"
     case .workStatus: "arrow.triangle.2.circlepath"
     case .effects: "sparkles"
+    case .sounds: "speaker.wave.2"
     case .buttons: "button.horizontal"
     case .toggles: "switch.2"
     case .segmented: "rectangle.split.3x1"
@@ -210,6 +212,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable, Sendable {
     case .liveIcon: String(localized: "The tile that carries work: progress, done, failed")
     case .workStatus: String(localized: "A piece of work through its states, in every component")
     case .effects: String(localized: "Feedback, flourishes, light and moves")
+    case .sounds: String(localized: "What is heard, and the settings every app shows")
     case .buttons: String(localized: "Secondary, primary, plain, icon; sizes, roles, disabled")
     case .toggles: String(localized: "Switch, checkbox, chip and the chip track")
     case .segmented: String(localized: "Field track and wide")

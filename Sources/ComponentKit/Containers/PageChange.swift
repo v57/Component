@@ -265,11 +265,12 @@ struct ContPageChange<Content: View>: View {
   let content: Content
   @State private var board = ContPageBoard()
   @Environment(\.kitWindowIsActive) private var isActive
+  @Environment(\.kitAnimates) private var animates
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     // A page changed while it isn't on screen is just there: an iPhone's stack pushes it with a movement of its own.
-    let shows = isActive && isAnimated && board.isShown
+    let shows = isActive && animates && isAnimated && board.isShown
     let moves = shows && !reduceMotion
     let turn = board.turn(to: id, animated: moves)
     ZStack {

@@ -160,6 +160,8 @@ struct ComponentKitRoot: ViewModifier {
   var accent: Color?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.kitAppearsActive) private var appearsActive
+  /// The user's own switch (`KitInterfaceSettings`).
+  private var animates: Bool { KitInterface.shared.animates }
   #if os(macOS) || os(Windows) || os(Linux)
     @Environment(\.controlActiveState) private var activeState
     private var isActive: Bool { appearsActive || activeState != .inactive }
@@ -176,14 +178,17 @@ struct ComponentKitRoot: ViewModifier {
       // Sheets, confirmations, dialogs and the palette over the whole window (`kitSheet`, `Containers/Overlay.swift`).
       .modifier(KitOverlayHostModifier())
       .environment(\.kitWindowIsActive, isActive)
+      .environment(\.kitAnimates, animates)
+      .task { await KitSound.getReady() }
       .environment(\.kitIdiom, idiom)
       .modifier(OptionalAccent(accent: accent))
       .font(idiom == .tv ? KitFont.body.font(scale: 1, idiom: .tv) : KitFont.body.font)
       .tracking(KitFont.body.tracking * idiom.scale)
       .foregroundStyle(.kitLabel)
       .transaction { transaction in
-        // A window that isn't focused doesn't animate at all; Reduce Motion keeps a short crossfade.
-        if !isActive {
+        // A window that isn't focused doesn't animate at all, and none does when the user turned animations off; Reduce
+        // Motion keeps a short crossfade.
+        if !isActive || !animates {
           transaction.disablesAnimations = true
           transaction.animation = nil
         } else if reduceMotion, transaction.animation != nil {

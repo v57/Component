@@ -26,6 +26,7 @@ struct ContRowDisclosure: Equatable {
     guard let isExpanded else { return }
     let open = !isExpanded.wrappedValue
     ContUnfolding.note()
+    KitSound.play(open ? .expand : .collapse)
     withKitAnimation {
       if let setRecursively, KitDesktop.modifierKeys.contains(.option) {
         setRecursively(open)

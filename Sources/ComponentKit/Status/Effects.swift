@@ -107,6 +107,7 @@ struct EffectModifier<V: Equatable>: ViewModifier {
   /// How many were counted, for `float`.
   @State private var amount = 1
   @Environment(\.kitWindowIsActive) private var isActive
+  @Environment(\.kitAnimates) private var animates
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   init(effect: KitEffect, trigger: V, cornerRadius: CGFloat) {
@@ -144,6 +145,8 @@ struct EffectModifier<V: Equatable>: ViewModifier {
 
   private func play() {
     guard isActive else { return }
+    KitSound.play(effect.sound)
+    guard animates else { return }
     start = .now
   }
 
@@ -162,6 +165,23 @@ struct EffectModifier<V: Equatable>: ViewModifier {
 
   private func time(at date: Date) -> Double? {
     start.map { min(duration, max(0, date.timeIntervalSince($0) / KitLaunchOptions.slowMotion)) }
+  }
+}
+
+extension KitEffect {
+  /// What is heard with it.
+  var sound: KitSoundEvent {
+    switch self {
+    case .success, .stamp, .trace: .success
+    case .failure: .failure
+    case .pulse, .glow, .nudge: .attention
+    case .send: .send
+    case .receive, .float: .receive
+    case .poof: .remove
+    case .burst, .fountain: .celebrate
+    case .wiggle: .refuse
+    default: .insert
+    }
   }
 }
 

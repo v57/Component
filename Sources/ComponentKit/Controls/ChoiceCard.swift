@@ -58,6 +58,7 @@ public struct ChoiceCard<Content: View>: View {
   public var body: some View {
     let radius = Self.radius(idiom)
     Button {
+      if !isOn { KitSound.play(.select) }
       withKitAnimation { isOn = true }
     } label: {
       CtlChoiceCardBody(isOn: isOn, radius: radius) { content }

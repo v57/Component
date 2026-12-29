@@ -128,6 +128,7 @@ public struct KitStepper<V: Strideable>: View {
   private var canDecrement: Bool { value > range.lowerBound }
 
   private func step(up: Bool) {
+    KitSound.play(.tick, step: up ? 2 : -2)
     value = CtlStepperMath.stepped(value, by: step, up: up, in: range)
   }
 
@@ -196,6 +197,7 @@ struct CtlStepperButtonLabel: View {
         if isEnabled && isFocused, !isPressed { shape.fill(KitColor.ctlGhost) }
       }
       .contPress(isEnabled && isPressed, shade: shape)
+      .environment(\.kitIsSilent, true)
   }
 }
 

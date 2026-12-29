@@ -193,6 +193,7 @@ final class ContReorderState {
     isMoving = !KitIdiom.current.isTouch
     ContDragActivity.shared.isDragging = true
     begin(list, at: index, with: group)
+    KitSound.play(.lift)
   }
 
   /// Names the drop's destination from now on (`ContReorderLevels.title`), though it's the folder the rows are in.
@@ -371,6 +372,7 @@ final class ContReorderState {
     let offsets = ContReorder.offsets(
       spans: spans, count: count, dragged: indices, target: target, draggedLength: collapsedLength)
     slid = .now
+    if self.target != nil, target != nil, target != self.target { KitSound.play(.reorder) }
     withAnimation(.kit) {
       self.target = target
       self.offsets = offsets
@@ -511,6 +513,7 @@ final class ContReorderState {
     in list: AnyHashable, count: Int, move: (IndexSet, Int) -> Void, nest: ((IndexSet, Int) -> Void)? = nil
   ) {
     guard self.list == list, let index else { return }
+    KitSound.play(.drop)
     if let into, let nest {
       // Into a folder: the rows leave their places (or join the folder's, open), and slide shut.
       let moving = indices

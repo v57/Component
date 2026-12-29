@@ -159,6 +159,7 @@ struct ContSelectionPlate: View {
   @State private var time = 0.0
   @Environment(\.contCardID) private var card
   @Environment(\.kitWindowIsActive) private var isActive
+  @Environment(\.kitAnimates) private var animates
   @Environment(\.kitPageHue) private var pageHue
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -186,7 +187,7 @@ struct ContSelectionPlate: View {
     if let value { selection?.shownRow = (value, frame) }
     selection?.hold(in: card)
     guard flight == nil else { return }
-    guard isActive, let selection, selection.glides, let trace = selection.trace else {
+    guard isActive, animates, let selection, selection.glides, let trace = selection.trace else {
       selection?.pass(nil)
       flight = ContPlateFlight()
       time = ContPlateFlight.duration

@@ -494,6 +494,8 @@ final class KitMenuModel {
     withAnimation(.timingCurve(0.35, 0, 0.75, 0.75, duration: closing.length).delay(closing.delay).kitSlowed) {
       isClosing = true
     }
+    if parent == nil, !isPicked { KitSound.play(.menuClose) }
+    guard KitInterface.shared.animates else { return gone() }
     let length = (closing.delay + closing.length) * KitLaunchOptions.slowMotion
     DispatchQueue.main.asyncAfter(deadline: .now() + length) { MainActor.assumeIsolated { gone() } }
   }
@@ -507,7 +509,9 @@ final class KitMenuModel {
     isClosing
       ? .linear(duration: closing.length * 0.55).delay(closing.delay + closing.length * 0.45).kitSlowed : nil
   }
-  var openSubmenu: UUID?
+  var openSubmenu: UUID? {
+    didSet { if let openSubmenu, openSubmenu != oldValue { KitSound.play(.menuOpen) } }
+  }
   private(set) var rows: [UUID: Row] = [:]
   /// Where each row sits, apart from `rows` and unobserved: a menu shown in a page (not in its window) measures its
   /// rows in the window's space, which moves on every frame of a scroll, and every row reads `rows`.
@@ -555,6 +559,7 @@ final class KitMenuModel {
 
   /// Runs a row's action, then closes the menu, as a menu does, unless the row keeps it open (`kitMenuKeepsOpen`).
   func perform(keepsOpen: Bool = false, _ action: () -> Void) {
+    KitSound.play(.menuPick)
     action()
     guard !keepsOpen else { return }
     var menu: KitMenuModel? = self
@@ -1806,11 +1811,12 @@ struct KitMenuOverlay<Content: View>: View {
     }
     .coordinateSpace(name: KitMenuModel.space)
     .environment(\.kitMenuBounds, bounds)
+    .contFollowsAnimates()
   }
 
   /// Opening grows it from 86%, out of what opened it; straying shrinks it toward 80%, and closing takes it there.
   private var scale: CGFloat {
-    if reduceMotion { return 1 }
+    if reduceMotion || !KitInterface.shared.animates { return 1 }
     if model.isClosing { return 0.8 }
     return (shown ? 1 : 0.86) * (1 - 0.2 * model.fade)
   }
@@ -1989,6 +1995,7 @@ struct KitCarriedEnvironment {
 
     func show(from view: NSView, at point: CGPoint? = nil) {
       guard let window = view.window, let screen = window.screen ?? NSScreen.main else { return }
+      KitSound.play(.menuOpen)
       let model = self.model ?? KitMenuModel()
       model.dismiss = { [weak self] in self?.dismiss() }
       model.isPressed = { [weak self] in self?.isTracking() == true }
@@ -2543,6 +2550,7 @@ struct KitCarriedEnvironment {
 
     func show(from view: UIView, at point: CGPoint? = nil) {
       guard let scene = view.window?.windowScene else { return }
+      KitSound.play(.menuOpen)
       source = view.window
       let model = self.model ?? KitMenuModel()
       model.dismiss = { [weak self] in self?.dismiss() }

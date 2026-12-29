@@ -17,6 +17,7 @@ struct PageContent: View {
     case .liveIcon: LiveIconPage()
     case .workStatus: WorkStatusPage()
     case .effects: EffectsPage()
+    case .sounds: SoundsPage()
     case .buttons: ButtonsPage()
     case .toggles: TogglesPage()
     case .segmented: SegmentedPage()

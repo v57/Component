@@ -992,6 +992,7 @@ struct SampleSettings: View {
           FormRow("This Mac", help: "Key in the Secure Enclave", systemImage: "laptopcomputer", hue: .gray)
         }
       }
+      KitInterfacePane()
       SettingsPane("About", systemImage: "info", section: "v57") {
         HStack(spacing: 14) {
           Avatar(name: "Component", kind: .app, systemImage: "square.stack.3d.up", size: 56)

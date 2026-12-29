@@ -45,6 +45,7 @@ public struct KitSlider<V: BinaryFloatingPoint>: View where V.Stride: BinaryFloa
   @Environment(\.kitSliderStyle) private var style
   @FocusState private var isFocused: Bool
   @State private var isDragging = false
+  @State private var notch: Int?
 
   /// A slider over `range`. `valueBubble` `.automatic` shows the value while dragging, `.visible` always,
   /// `.hidden` never; `format` writes it (a number by default). The title is a key (a literal), looked up in the app's
@@ -144,6 +145,7 @@ public struct KitSlider<V: BinaryFloatingPoint>: View where V.Stride: BinaryFloa
             }
             let fraction = CtlSliderMath.fraction(atX: drag.location.x, width: width, knobWidth: metrics.knobWidth)
             value = snapped(range.lowerBound + V(fraction) * (range.upperBound - range.lowerBound))
+            tick()
           }
           .onEnded { _ in
             isDragging = false
@@ -187,11 +189,21 @@ public struct KitSlider<V: BinaryFloatingPoint>: View where V.Stride: BinaryFloa
     V(CtlSliderMath.snap(Double(raw), step: step.map { Double($0) }, in: Double(range.lowerBound)...Double(range.upperBound)))
   }
 
+  /// Heard at every twentieth of the way, higher toward the end.
+  private func tick() {
+    let place = CtlSliderMath.fraction(Double(value), in: Double(range.lowerBound)...Double(range.upperBound))
+    let notch = Int((place * 20).rounded())
+    guard notch != self.notch else { return }
+    self.notch = notch
+    KitSound.play(.tick, step: Int((place * 12).rounded()) - 6)
+  }
+
   private func nudge(_ direction: Double) -> KeyPress.Result {
     guard isFocused else { return .ignored }
     let span = Double(range.upperBound - range.lowerBound)
     let amount = step.map { Double($0) } ?? span / 20
     value = snapped(V(Double(value) + direction * amount))
+    tick()
     return .handled
   }
 }

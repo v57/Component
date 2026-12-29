@@ -35,6 +35,15 @@ import SwiftUI
     #endif
   }
 
+  /// Whether the system tells of the pointer while the button is down.
+  static var follows: Bool {
+    #if canImport(AppKit)
+      true
+    #else
+      false
+    #endif
+  }
+
   static func begin(moved: @escaping (CGPoint) -> Void, ended: @escaping (Bool) -> Void) {
     current?.end(opens: false)
     current = ContCarry(moved: moved, ended: ended)
@@ -126,6 +135,8 @@ import SwiftUI
     isMuted = false
     guard ContCarry.isPlain, let selected, selected != value else { return }
     hasOpened = false
+    // Under a pointer the press chooses; a finger may be about to scroll.
+    if ContCarry.follows { KitSound.play(.tab) }
     move(to: value)
     ContCarry.begin { [weak self] point in
       guard let self else { return }
@@ -134,6 +145,7 @@ import SwiftUI
     } ended: { [weak self] opens in
       guard let self else { return }
       let target = opens && self.value != selected ? self.value : nil
+      if target != nil, !ContCarry.follows { KitSound.play(.tab) }
       isMuted = target == nil
       // The click comes with this event, after it: what it doesn't open (the pointer went on to another one) opens now.
       DispatchQueue.main.async {

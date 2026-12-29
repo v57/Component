@@ -170,13 +170,16 @@ final class KitOverlayHost {
       var entry = entry
       entry.origin = KitClick.origin
       entries.append(entry)
+      if !entry.isPassive { KitSound.play(entry.style.isPopover ? .menuOpen : .sheetOpen) }
     }
   }
 
   /// Closes an overlay: it fades out, then leaves the stack (unless presented again meanwhile).
   func remove(_ id: UUID, animated: Bool = true) {
     guard let index = entries.firstIndex(where: { $0.id == id }), !entries[index].isClosing else { return }
-    guard animated else {
+    let entry = entries[index]
+    if !entry.isPassive { KitSound.play(entry.style.isPopover ? .menuClose : .sheetClose) }
+    guard animated, KitInterface.shared.animates else {
       entries.remove(at: index)
       return
     }
@@ -594,11 +597,23 @@ enum KitClick {
   }
 
   private static weak var source: Source?
+  /// When something was pressed last.
+  private static var pressed: ContinuousClock.Instant?
+  /// Whether what happens now answers a press or a key of a moment ago.
+  static var isAnswering: Bool {
+    #if canImport(AppKit)
+      if let event = NSApp?.currentEvent, [.leftMouseUp, .leftMouseDown, .keyDown].contains(event.type),
+        ProcessInfo.processInfo.systemUptime - event.timestamp < 1
+      { return true }
+    #endif
+    return pressed.map { ContinuousClock.now - $0 < .seconds(1) } ?? false
+  }
   private static var row: (frame: CGRect, at: ContinuousClock.Instant)?
 
   /// `source` went down, or came up again.
   static func press(_ source: Source) {
     source.pressed = .now
+    pressed = .now
     Self.source = source
   }
 

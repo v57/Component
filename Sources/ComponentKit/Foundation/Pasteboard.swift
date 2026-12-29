@@ -16,6 +16,7 @@ public enum KitPasteboard {
   /// Puts `string` on the general pasteboard, replacing what was there.
   @MainActor public static func copy(_ string: String) {
     ContPlatform.copy(string)
+    KitSound.play(.copy)
   }
 
   /// Puts a secret on the pasteboard (a password, a one-time code): it stays on this device (no Universal
@@ -26,6 +27,7 @@ public enum KitPasteboard {
   /// Button("Copy Password") { KitPasteboard.copySecret(login.password) }
   /// ```
   @MainActor public static func copySecret(_ string: String, expiresAfter expiry: TimeInterval = 90) {
+    KitSound.play(.copy)
     #if canImport(AppKit)
       let board = NSPasteboard.general
       board.clearContents()

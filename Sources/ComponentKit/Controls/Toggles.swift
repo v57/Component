@@ -40,10 +40,12 @@ struct CtlToggle: View {
   @Environment(\.isEnabled) private var isEnabled
   @Environment(\.ctlInChipTrack) private var inTrack
   @Environment(\.kitMixed) private var kitMixed
+  @Environment(\.kitIsSilent) private var isSilent
 
   var body: some View {
     Button {
       withKitAnimation { configuration.isOn.toggle() }
+      if !isSilent { KitSound.play(configuration.isOn ? .toggleOn : .toggleOff) }
     } label: {
       switch kind {
       case .switch:
