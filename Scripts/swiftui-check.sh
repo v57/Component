@@ -30,10 +30,11 @@ rm -rf "${pkg:?}/src/Component" && mkdir -p $pkg/src/Component
 for f in $component/App/Sources/ComponentApp/*; do ln -sfn $f $pkg/src/Component/${f:t}; done
 grep -vx 'import ComponentApp' $component/App/Sources/Component/ComponentMain.swift > $pkg/src/Component/ComponentMain.swift
 ln -sfn $port/Tests $pkg/Tests
-# The kit's own dependency on ../Platform (PlatformLanguages), which the port's manifest leaves out.
+# The kit's own dependencies, which the port's manifest leaves out: ../Platform's libraries and ComponentSound.
 platform=$HOME/Developer/v57/Platform
 sed -e "s|path: \"../..\")\]|path: \"$swiftui\"), .package(path: \"$platform\")]|" \
-  -e '/name: "ComponentKit", dependencies/s|\[|[.product(name: "PlatformLanguages", package: "Platform"), |' \
+  -e '/name: "ComponentKit", dependencies/s|\[|["ComponentSound", .product(name: "PlatformLanguages", package: "Platform"), .product(name: "PlatformSound", package: "Platform"), |' \
+  -e 's|^  targets: \[|  targets: [.target(name: "ComponentSound", path: "src/Sources/ComponentSound"),|' \
   $port/Package.swift > $pkg/Package.swift
 [[ -f $port/Package.resolved ]] && cp $port/Package.resolved $pkg/
 cache=$HOME/Developer/Builds/size/.swiftpm-${${component:h}//\//-}
