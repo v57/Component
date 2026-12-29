@@ -66,15 +66,15 @@ struct PageChangeTests {
     let old = [card(nil, 0, 100, x: 0, width: 290)]
     let new = [card(nil, 0, 100, x: 310, width: 290)]
     let moves = ContPagePlan.moves(from: old, to: new, in: bounds)
-    #expect(moves.arriving[new[0].id]?.fades == true)
-    #expect(moves.leaving[old[0].id]?.fades == true)
+    #expect(moves.arriving[new[0].id] == nil)
+    #expect(moves.leaving[old[0].id] == nil)
   }
 
   @Test("A card out of view takes no part")
   func outOfView() {
     let old = [card("A", 900, 100)]
     let new = [card("A", 0, 100)]
-    #expect(ContPagePlan.moves(from: old, to: new, in: bounds).arriving[new[0].id]?.fades == true)
+    #expect(ContPagePlan.moves(from: old, to: new, in: bounds).arriving[new[0].id] == nil)
   }
 
   @Test("Tools that stay move in their order, a new one rides with its neighbour")
@@ -127,6 +127,25 @@ struct PageChangeTests {
     let moves = ContPagePlan.moves(from: old, to: new, in: bounds)
     #expect(moves.arriving[new[0].id] == ContPageMove(offset: CGSize(width: 100, height: 0), growth: CGSize(width: 40, height: 0)))
     #expect(moves.arriving[new[2].id]?.fades == true)
+  }
+
+  @Test("A card that finds its height after the plan still comes from the old card's")
+  func resized() {
+    let old = [card("A", 0, 300)]
+    let new = [card("A", 0, 1000)]
+    let move = ContPagePlan.moves(from: old, to: new, in: bounds).arriving[new[0].id]
+    #expect(move?.growth(from: CGSize(width: 600, height: 1000)) == CGSize(width: 0, height: -700))
+    #expect(move?.growth(from: CGSize(width: 600, height: 90)) == CGSize(width: 0, height: 210))
+  }
+
+  @Test("A card alone in its column swaps with the text")
+  func otherColumn() {
+    let old = [card("A", 0, 100, x: 0, width: 200), card("B", 110, 100, x: 0, width: 200)]
+    let new = [card("A", 0, 100, x: 0, width: 200), card("C", 0, 100, x: 300, width: 200)]
+    let moves = ContPagePlan.moves(from: old, to: new, in: bounds)
+    #expect(moves.arriving[new[1].id] == nil)
+    #expect(moves.leaving[old[1].id]?.fades == true)
+    #expect(ContPagePlan.moves(from: new, to: old, in: bounds).leaving[new[1].id] == nil)
   }
 
   @Test("A page of many cards is planned quickly")

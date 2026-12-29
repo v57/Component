@@ -529,14 +529,15 @@ private struct ContPagePose<Ground: View>: ViewModifier, @preconcurrency Animata
     let offset = CGSize(
       width: arrival.offset.width * away + departure.offset.width * leave,
       height: arrival.offset.height * away + departure.offset.height * leave)
+    let laidOut = page.frame(of: id)
+    let (grown, growing) = (arrival.growth(from: laidOut?.size), departure.growth(from: laidOut?.size))
     let growth = CGSize(
-      width: arrival.growth.width * away + departure.growth.width * leave,
-      height: arrival.growth.height * away + departure.growth.height * leave)
+      width: grown.width * away + growing.width * leave, height: grown.height * away + growing.height * leave)
     let cut = (
       leading: arrival.cut.leading * away + departure.cut.leading * leave,
       trailing: arrival.cut.trailing * away + departure.cut.trailing * leave)
     let _ = page.draw(id, offset: offset, growth: growth)
-    let frame = growth == .zero && arrival.closes.isEmpty ? nil : page.frame(of: id)
+    let frame = growth == .zero && arrival.closes.isEmpty ? nil : laidOut
     let size = growth == .zero ? nil : frame.map {
       CGSize(width: max(0, $0.width + growth.width), height: max(0, $0.height + growth.height))
     }

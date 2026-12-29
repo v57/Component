@@ -33,6 +33,8 @@ struct ContPageMove: Equatable {
   var offset = CGSize.zero
   /// How much larger its ground is there. A card that opens starts below zero height: it waits for its opener.
   var growth = CGSize.zero
+  /// Its size as this was planned: a text that finds its height a moment later changes the card's own.
+  var planned: CGSize?
   /// Cards that went, which this one closes as it moves up: where each was.
   var closes: [CGRect] = []
   /// How much of it is cut off at its leading and trailing edge there: a search field is drawn open, or pushed shut.
@@ -44,6 +46,14 @@ struct ContPageMove: Equatable {
 
   static func == (a: Self, b: Self) -> Bool {
     a.offset == b.offset && a.growth == b.growth && a.closes == b.closes && a.cut == b.cut && a.fades == b.fades
+  }
+}
+
+extension ContPageMove {
+  /// How much larger its ground is there than the card laid out in `size` now.
+  func growth(from size: CGSize?) -> CGSize {
+    guard growth != .zero, let planned, let size else { return growth }
+    return CGSize(width: growth.width + planned.width - size.width, height: growth.height + planned.height - size.height)
   }
 }
 
@@ -91,7 +101,7 @@ enum ContPagePlan {
   private static func move(from frame: CGRect, to other: CGRect) -> ContPageMove {
     ContPageMove(
       offset: CGSize(width: other.minX - frame.minX, height: other.minY - frame.minY),
-      growth: CGSize(width: other.width - frame.width, height: other.height - frame.height))
+      growth: CGSize(width: other.width - frame.width, height: other.height - frame.height), planned: frame.size)
   }
 
   private static func sorted(_ parts: [ContPagePart], _ kind: ContPagePart.Kind) -> [ContPagePart] {
@@ -182,11 +192,13 @@ enum ContPagePlan {
   }
 
   /// Cards with no counterpart: one that went is closed by the card below it moving up, a new one opened by the card
-  /// below it moving down; with nothing below, it fades, and a new one follows the card above it in.
+  /// below it moving down; with nothing below, it fades, and a new one follows the card above it in. In a column that
+  /// has no card on the other page (a `KitList` draws its own in slices) nothing passes it: it swaps with the text.
   private static func openAndClose(
     _ old: [ContPagePart], _ new: [ContPagePart], _ pairs: [(Int, Int)], _ shift: CGSize, _ moves: inout Moves
   ) {
     for (o, part) in old.enumerated() where !pairs.contains(where: { $0.0 == o }) {
+      guard new.contains(where: { sameColumn($0.frame, part.frame) }) else { continue }
       let below = pairs.filter { sameColumn(old[$0.0].frame, part.frame) && old[$0.0].frame.minY >= part.frame.maxY }
         .min { old[$0.0].frame.minY < old[$1.0].frame.minY }
       if let below, new[below.1].frame.minY < part.frame.maxY {
@@ -195,12 +207,13 @@ enum ContPagePlan {
       moves.leaving[part.id] = ContPageMove(fades: true)
     }
     for (n, part) in new.enumerated() where !pairs.contains(where: { $0.1 == n }) {
+      guard old.contains(where: { sameColumn($0.frame, part.frame) }) else { continue }
       let below = pairs.filter { sameColumn(new[$0.1].frame, part.frame) && new[$0.1].frame.minY >= part.frame.maxY }
         .min { new[$0.1].frame.minY < new[$1.1].frame.minY }
       if let below, old[below.0].frame.minY < part.frame.maxY {
         // Its lower edge keeps the gap to the opener's upper one all the way.
         let travel = new[below.1].frame.minY - old[below.0].frame.minY
-        moves.arriving[part.id] = ContPageMove(growth: CGSize(width: 0, height: -travel))
+        moves.arriving[part.id] = ContPageMove(growth: CGSize(width: 0, height: -travel), planned: part.frame.size)
       } else {
         // The last in its column: it follows the lower edge of the card above it, which would pass over it otherwise.
         let above = pairs.filter { sameColumn(new[$0.1].frame, part.frame) && new[$0.1].frame.maxY <= part.frame.minY }

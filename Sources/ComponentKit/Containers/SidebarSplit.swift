@@ -5,10 +5,11 @@ import SwiftUI
 #endif
 
 /// A sidebar and the screen of what it selects, the right way for each device: on iPhone one stack, with the list at
-/// its root and the selection pushed onto it; on iPad and the Mac a split view with `empty` in the detail while nothing
-/// is selected. Back on iPhone clears the selection, so tapping the row again opens it again. The detail can push
-/// `NavigationLink(value:)`s of its own in both forms: add their `navigationDestination(for:)` in `detail`. Use it at a
-/// window's root: inside another `NavigationStack` its pushes go to the outer one, or nowhere.
+/// its root and the selection pushed onto it; on iPad and the Mac a split view with `empty` in the detail while
+/// nothing is selected, one page changing for the next (`kitPageChange`). Back on iPhone clears the selection, so
+/// tapping the row again opens it again. The detail can push `NavigationLink(value:)`s of its own in both forms: add
+/// their `navigationDestination(for:)` in `detail`. Use it at a window's root: inside another `NavigationStack` its
+/// pushes go to the outer one, or nowhere.
 ///
 /// ```swift
 /// @State private var project: Project.ID?
@@ -91,11 +92,10 @@ public struct KitSidebarSplit<Selection: Hashable, Sidebar: View, Detail: View, 
         .kitSidebarColumn()
     } detail: {
       NavigationStack {
-        if let selection {
-          detail(selection).id(selection)
-        } else {
-          empty
+        Group {
+          if let selection { detail(selection) } else { empty }
         }
+        .kitPageChange(selection)
       }
       .kitSidebarToggle(columnVisibility: $columnVisibility)
     }
