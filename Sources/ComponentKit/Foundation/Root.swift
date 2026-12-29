@@ -179,7 +179,7 @@ struct ComponentKitRoot: ViewModifier {
       .modifier(KitOverlayHostModifier())
       .environment(\.kitWindowIsActive, isActive)
       .environment(\.kitAnimates, animates)
-      .task { await KitSound.getReady() }
+      .task(id: KitInterface.shared.soundPack) { await KitSound.getReady() }
       .environment(\.kitIdiom, idiom)
       .modifier(OptionalAccent(accent: accent))
       .font(idiom == .tv ? KitFont.body.font(scale: 1, idiom: .tv) : KitFont.body.font)

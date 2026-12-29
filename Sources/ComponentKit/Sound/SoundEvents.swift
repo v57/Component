@@ -1,3 +1,5 @@
+import ComponentSound
+
 /// What each event plays, in gestures; a pack may say some of them in its own words (`SoundInstrument.say`). What works
 /// rises, what fails falls.
 extension KitSoundEvent {

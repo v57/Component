@@ -170,14 +170,16 @@ public enum KitSound {
     return event == .success && now - lastCopy < 0.25
   }
 
-  private static var isReady = false
+  private static var ready: KitSoundPack?
 
   /// Draws the pack's common sounds ahead, once a window has settled: the first click is answered as fast as the others.
   static func getReady() async {
-    guard !isReady, KitInterface.shared.playsSounds else { return }
-    isReady = true
+    guard KitInterface.shared.playsSounds else { return }
     await kitSleep(for: .seconds(1))
-    KitSoundEngine.shared.prepare(pack: KitInterface.shared.soundPack)
+    let pack = KitInterface.shared.soundPack
+    guard !Task.isCancelled, ready != pack else { return }
+    ready = pack
+    KitSoundEngine.shared.prepare(pack: pack)
   }
 
   /// Whether what happens now is something the user just did: rows also come and go by themselves.

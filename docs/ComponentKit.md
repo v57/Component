@@ -39,7 +39,8 @@ targets: [
 
 In an Xcode project, add the same URL as a package dependency (branch `main`) and link `ComponentKit`.
 
-ComponentKit depends on v57/Platform (its `PlatformLanguages` library, for downloadable languages). With
+ComponentKit depends on v57/Platform (`PlatformLanguages`, for downloadable languages, and `PlatformSound`, which plays
+the interface’s sounds). With
 `V57_LOCAL=1` in the environment the package takes `../Platform` (and `../SwiftUI` on Windows and Linux) from the
 checkouts next to this one instead of GitHub; an `<App>-Local.xcworkspace` lists the local checkouts for Xcode.
 
@@ -186,14 +187,16 @@ page in any state: `--page <id>`, `--section <title>`, `--dark` / `--light`, `--
 `--accent <name>`, `--contrast`, `--inactive`, `--open-sheet <name>` and more; see the repository's `CLAUDE.md`.
 `Scripts/hitch-test.sh` scrolls every page and reports animation hitches.
 
-For an app's own screenshots and UI tests, the kit reads two launch arguments (`KitLaunchOptions`):
+For an app's own screenshots and UI tests, the kit reads these launch arguments (`KitLaunchOptions`):
 
 - `-KitAppearsActive YES` draws every window as the focused one, so selections keep the accent in captures.
 - `-KitShowsTooltip <title>` shows the `kitHelp` tooltip with that title as its view appears.
+- `-KitSilent YES`, or `KIT_SILENT=1` in the environment, makes no sound: use it for every automated launch.
+- `-KitSounds NO`, `-KitSoundPack felt`, `-KitSoundAmount 3`, `-KitAnimations NO` stand in for the user's choices.
 
 The kit offers no test fakes; components take plain data and closures, so an app tests its own models directly.
 
 ## Related
 
-- [Platform](https://github.com/v57/Platform): `PlatformLanguages`, which ComponentKit uses for downloadable languages.
+- [Platform](https://github.com/v57/Platform): `PlatformLanguages` and `PlatformSound`, which ComponentKit uses for downloadable languages and its sounds.
 - [SwiftUI](https://github.com/v57/SwiftUI): the cross-platform SwiftUI the kit builds on for Windows and Linux.
