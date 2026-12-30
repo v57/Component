@@ -157,7 +157,9 @@ public struct KitPalette<Scope: View, Content: View>: View {
             }
         }
         .scrollIndicators(.never)
-        .frame(height: min(contentHeight, maxHeight))
+        // As tall as the results, up to `maxHeight`, and less in a short window: the search line and the hints keep
+        // their height and the results scroll in what is left.
+        .frame(minHeight: 0, idealHeight: min(contentHeight, maxHeight), maxHeight: min(contentHeight, maxHeight))
         .onChange(of: nav.moves) {
           guard let id = nav.selected else { return }
           withKitAnimation(.kitFast) { proxy.scrollTo(id, anchor: nav.moveAnchor) }
@@ -582,8 +584,9 @@ enum PaletteMatch {
 extension View {
   /// Shows a palette over the window while `isPresented`, on the root's overlay host as kit sheets are (from any
   /// view in the window, stacking with sheets): the window dims (`kitScrim`), the palette sits at the top centre,
-  /// 560pt wide at most (8pt from the edges on a narrow window), and a click on the dim closes it. Escape closes it
-  /// through the palette's own `dismiss`. Without `componentKit()` above it, it covers this view only.
+  /// 560pt wide at most (8pt from the edges on a narrow window) and no taller than the window (its results scroll),
+  /// and a click on the dim closes it. Escape closes it through the palette's own `dismiss`. Without `componentKit()`
+  /// above it, it covers this view only.
   ///
   /// ```swift
   /// Workspace()
@@ -640,7 +643,7 @@ private struct DataPaletteOverlay<Palette: View>: View {
             EdgeInsets(
               top: idiom.isTouch ? 16 : KitMetrics.gutter,
               leading: KitMetrics.gutter,
-              bottom: 0,
+              bottom: KitMetrics.gutter,
               trailing: KitMetrics.gutter))
           .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
       }

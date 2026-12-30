@@ -434,9 +434,11 @@ private struct KitOverlayEntryView: View {
           EdgeInsets(
             top: idiom.isTouch ? 16 : KitMetrics.gutter,
             leading: KitMetrics.gutter,
-            bottom: 0,
+            bottom: KitMetrics.gutter,
             trailing: KitMetrics.gutter))
         .frame(maxHeight: .infinity, alignment: .top)
+        // It fits above the keyboard, so it would grow as the keyboard goes away under its fade.
+        .modifier(KitOverlayHeldPlace(isHeld: entry.isClosing))
     case .sheet, .dialog:
       // The screen's width less 16pt each side on iPhone; on the Mac and iPad the content sets it.
       let inset = idiom.size(20, pad: 24, phone: 16)
@@ -653,9 +655,9 @@ enum KitClick {
   }
 }
 
-/// A closing sheet or dialog stays where it was while it fades out. The keyboard going away as the card closes (its
-/// field let go, or the screen behind took the keyboard for one of its own) gave the card more room above it, so the
-/// card grew and moved under the fade: its footer slid down the screen (iPhone).
+/// A closing sheet, dialog or palette stays where it was while it fades out. The keyboard going away as the card
+/// closes (its field let go, or the screen behind took the keyboard for one of its own) gave the card more room above
+/// it, so the card grew and moved under the fade: its footer slid down the screen (iPhone).
 private struct KitOverlayHeldPlace: ViewModifier {
   let isHeld: Bool
   /// The height the card had room for while it was open.
