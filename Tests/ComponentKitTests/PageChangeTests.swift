@@ -332,3 +332,17 @@ struct PageChangeTests {
     }
   }
 #endif
+
+@Test @MainActor func sidebarLightNeedsAPageBesideIt() {
+  let sidebar = CGRect(x: 0, y: 0, width: 240, height: 800)
+  #expect(ContWindowLight.meets(page: CGRect(x: 240, y: 0, width: 900, height: 800), sidebar: sidebar))
+  #expect(ContWindowLight.meets(page: CGRect(x: 241, y: 52, width: 900, height: 748), sidebar: sidebar))
+  // Hidden or over the page, in a page, and in a window with no page.
+  #expect(!ContWindowLight.meets(page: CGRect(x: 0, y: 0, width: 1140, height: 800), sidebar: sidebar))
+  #expect(!ContWindowLight.meets(page: CGRect(x: 240, y: 0, width: 900, height: 800), sidebar: CGRect(x: 400, y: 100, width: 200, height: 300)))
+  #expect(!ContWindowLight.meets(page: .null, sidebar: sidebar))
+  // A bar in the title bar is over the page that starts under it.
+  let page = CGRect(x: 240, y: 52, width: 900, height: 748)
+  #expect(ContWindowLight.isUnder(page: page, bar: CGRect(x: 240, y: 0, width: 900, height: 52)))
+  #expect(!ContWindowLight.isUnder(page: page, bar: CGRect(x: 0, y: 0, width: 240, height: 52)))
+}

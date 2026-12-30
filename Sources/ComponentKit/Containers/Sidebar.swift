@@ -695,6 +695,9 @@ public struct KitSidebar<Content: View, BottomBar: View>: View {
             .offset(y: -top)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+          ContFadeLight(place: .sidebar)
+            .frame(height: top)
+            .offset(y: -top)
         }
         #if os(macOS)
           // The Mac's hide button sits at the sidebar's top right, centered on the traffic lights, as the system's
@@ -723,7 +726,13 @@ public struct KitSidebar<Content: View, BottomBar: View>: View {
     // The rows' tooltips over every card and stuck title (a row's own overlay sat under the next card and under its
     // section's stuck title).
     .modifier(ContTooltipHost())
-    .background { Rectangle().fill(.kitSidebar).ignoresSafeArea() }
+    .background {
+      ZStack {
+        Rectangle().fill(.kitSidebar)
+        ContWindowLight(place: .sidebar)
+      }
+      .ignoresSafeArea()
+    }
     #if os(macOS)
       // With its background, the system toolbar (an app's own items over the page) took every click in its row over
       // the sidebar: the hide button answered only below it, under the icon.

@@ -56,8 +56,19 @@ extension EnvironmentValues {
   @Entry var kitPageHue: Hue? = nil
   /// The outermost page's coordinate space: panes side by side in it share one light.
   @Entry var contLightSpace: UUID? = nil
+  /// The window's page, for the part of its light that falls on the sidebar beside it.
+  @Entry var contWindowPage: ContWindowPage? = nil
   /// The page the views are on, inside a `kitPageChange`; `nil` in a card (a card in a card goes with it).
   @Entry var contPage: ContPageInstance? = nil
+}
+
+/// Where a window's page is, in the window's space.
+@Observable @MainActor final class ContWindowPage {
+  private(set) var frame = CGRect.null
+
+  func place(_ frame: CGRect) {
+    if self.frame != frame { self.frame = frame }
+  }
 }
 
 // MARK: - The pages
@@ -267,6 +278,8 @@ struct ContPageChange<Content: View>: View {
   @Environment(\.kitWindowIsActive) private var isActive
   @Environment(\.kitAnimates) private var animates
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.contLightSpace) private var lightSpace
+  @Environment(\.contWindowPage) private var windowPage
 
   var body: some View {
     // A page changed while it isn't on screen is just there: an iPhone's stack pushes it with a movement of its own.
@@ -282,7 +295,11 @@ struct ContPageChange<Content: View>: View {
         .transition(reduceMotion ? .opacity : .contStays)
     }
     .coordinateSpace(.named(board.space))
-    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [board] in board.frame = $0 }
+    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [board] in
+      board.frame = $0
+      // A page inside another one is lit by that one.
+      if lightSpace == nil { windowPage?.place($0) }
+    }
     .transaction(value: id) {
       // An inspector's column can hold the turn back until the start: the two come as one, and the start moves.
       guard !$0.contMovesPage else { return }
@@ -436,6 +453,24 @@ private struct ContPageFading: ViewModifier, Animatable {
 private struct ContPageGlow: View {
   let hue: Hue
   @Environment(\.contLightSpace) private var space
+
+  var body: some View {
+    GeometryReader { proxy in
+      let page = space.flatMap { proxy.bounds(of: .named($0)) }
+      ContGlow(
+        hue: hue, pageWidth: page?.width ?? proxy.size.width,
+        // Its middle over the top edge (of the window, over a page under a title bar), where the title starts.
+        start: CGPoint(x: page?.minX ?? 0, y: min(0, page?.minY ?? 0)))
+    }
+    .clipped()
+  }
+}
+
+/// The light itself, of a page that starts at `start` and is `pageWidth` wide.
+private struct ContGlow: View {
+  let hue: Hue
+  let pageWidth: CGFloat
+  let start: CGPoint
   @Environment(\.colorScheme) private var scheme
   @Environment(\.self) private var environment
 
@@ -443,28 +478,98 @@ private struct ContPageGlow: View {
     let dark = scheme == .dark
     let color = hue.color(in: environment)
     let (near, wide) = dark ? (0.22, 0.24) : (0.17, 0.19)
+    let size = min(1520, pageWidth * 2)
+    ZStack {
+      EllipticalGradient(
+        gradient: Gradient(stops: [
+          Gradient.Stop(color: color.opacity(wide), location: 0),
+          Gradient.Stop(color: color.opacity(wide * 0.46), location: 0.38),
+          Gradient.Stop(color: color.opacity(wide * 0.14), location: 0.72),
+          Gradient.Stop(color: color.opacity(0), location: 1),
+        ]), center: .center
+      )
+      .frame(width: size, height: size * 0.74)
+      .offset(y: -80)
+      EllipticalGradient(colors: [color.opacity(near), color.opacity(0)], center: .center)
+        .frame(width: min(420, size * 0.4), height: min(320, size * 0.3))
+        .offset(y: 28)
+    }
+    .position(x: start.x + 28, y: start.y)
+  }
+}
+
+// MARK: - The light outside the page's ground
+
+/// The page's light where the page's own ground doesn't show it. Nothing where there is no page (an iPhone's sidebar,
+/// one in a page).
+struct ContWindowLight: View {
+  enum Place {
+    /// Under the sidebar beside the page: the page draws only its own part, which ended in a straight line at the
+    /// sidebar's edge.
+    case sidebar
+    /// Over the page, on a bar's fade (`ContFadeLight`).
+    case bar
+  }
+  let place: Place
+  @Environment(\.contWindowPage) private var page
+  @Environment(\.kitPageHue) private var hue
+  @Environment(\.kitWindowIsActive) private var isActive
+  @Environment(\.kitAnimates) private var animates
+  @State private var shown: Hue?
+  @State private var before: Hue?
+  @State private var progress = 1.0
+
+  var body: some View {
     GeometryReader { proxy in
-      let page = space.flatMap { proxy.bounds(of: .named($0)) }
-      let size = min(1520, (page?.width ?? proxy.size.width) * 2)
-      ZStack {
-        EllipticalGradient(
-          gradient: Gradient(stops: [
-            Gradient.Stop(color: color.opacity(wide), location: 0),
-            Gradient.Stop(color: color.opacity(wide * 0.46), location: 0.38),
-            Gradient.Stop(color: color.opacity(wide * 0.14), location: 0.72),
-            Gradient.Stop(color: color.opacity(0), location: 1),
-          ]), center: .center
-        )
-        .frame(width: size, height: size * 0.74)
-        .offset(y: -80)
-        EllipticalGradient(colors: [color.opacity(near), color.opacity(0)], center: .center)
-          .frame(width: min(420, size * 0.4), height: min(320, size * 0.3))
-          .offset(y: 28)
+      let bounds = proxy.frame(in: .global)
+      if let page = page?.frame, place == .bar ? Self.isUnder(page: page, bar: bounds) : Self.meets(page: page, sidebar: bounds) {
+        // From the window's top, like the page's own.
+        let start = CGPoint(x: page.minX - bounds.minX, y: -bounds.minY)
+        ZStack {
+          if progress < 1, let before {
+            ContGlow(hue: before, pageWidth: page.width, start: start)
+              .modifier(ContPageFading(progress: progress, isComing: false))
+          }
+          if let shown {
+            ContGlow(hue: shown, pageWidth: page.width, start: start)
+              .modifier(ContPageFading(progress: progress, isComing: true))
+          }
+        }
       }
-      // Its middle over the top edge (of the window, over a page under a title bar), where the title starts.
-      .position(x: (page?.minX ?? 0) + 28, y: min(0, page?.minY ?? 0))
     }
     .clipped()
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
+    .onAppear { shown = hue }
+    .onChange(of: hue) { old, new in
+      before = old
+      shown = new
+      guard isActive, animates else { return }
+      progress = 0
+      withAnimation(.linear(duration: 0.13).kitSlowed) { progress = 1 }
+    }
+  }
+
+  /// Whether a bar is over the page: beside each other counts out, above it not (the page starts under a title bar).
+  static func isUnder(page: CGRect, bar: CGRect) -> Bool {
+    !page.isNull && page.width > 0 && bar.minX < page.maxX - 1 && bar.maxX > page.minX + 1
+  }
+
+  /// Whether the page starts where the sidebar ends.
+  static func meets(page: CGRect, sidebar: CGRect) -> Bool {
+    !page.isNull && page.width > 0 && abs(page.minX - sidebar.maxX) < 12
+  }
+}
+
+/// The light again over a top fade: the fade is the ground's colour over what scrolls under a bar, so it took as much
+/// of the light with it, and the page was darker under its title than the sidebar beside it.
+struct ContFadeLight: View {
+  let place: ContWindowLight.Place
+  var opacity = 0.8
+
+  var body: some View {
+    ContWindowLight(place: place)
+      .mask { LinearGradient(colors: [.black.opacity(opacity), .clear], startPoint: .top, endPoint: .bottom) }
   }
 }
 

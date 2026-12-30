@@ -519,6 +519,9 @@ private struct ContTopBarFade: View {
           .frame(width: span.width, height: top)
           .position(x: span.midX, y: -top / 2)
       }
+      ContFadeLight(place: .bar)
+        .frame(width: proxy.size.width, height: top)
+        .offset(y: -top)
     }
     .allowsHitTesting(false)
     .accessibilityHidden(true)

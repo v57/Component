@@ -217,6 +217,7 @@ struct ContEdgeFade: View {
   var body: some View {
     Rectangle()
       .fill(ContGroundFade(ground: ground, edge: edge))
+      .overlay { if edge == .top { ContFadeLight(place: .bar) } }
       .ignoresSafeArea(.container, edges: edge == .top ? .top : .bottom)
       .allowsHitTesting(false)
       .accessibilityHidden(true)

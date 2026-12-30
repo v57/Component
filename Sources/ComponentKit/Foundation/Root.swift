@@ -162,6 +162,7 @@ struct ComponentKitRoot: ViewModifier {
   @Environment(\.kitAppearsActive) private var appearsActive
   /// The user's own switch (`KitInterfaceSettings`).
   private var animates: Bool { KitInterface.shared.animates }
+  @State private var page = ContWindowPage()
   #if os(macOS) || os(Windows) || os(Linux)
     @Environment(\.controlActiveState) private var activeState
     private var isActive: Bool { appearsActive || activeState != .inactive }
@@ -178,6 +179,7 @@ struct ComponentKitRoot: ViewModifier {
       // Sheets, confirmations, dialogs and the palette over the whole window (`kitSheet`, `Containers/Overlay.swift`).
       .modifier(KitOverlayHostModifier())
       .environment(\.kitWindowIsActive, isActive)
+      .environment(\.contWindowPage, page)
       .environment(\.kitAnimates, animates)
       .task(id: KitInterface.shared.soundPack) { await KitSound.getReady() }
       .environment(\.kitIdiom, idiom)
