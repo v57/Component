@@ -285,7 +285,10 @@ struct CatalogView: View {
       // the split view would build the column again on every page, its toolbar too.
       // iOS: the detail's own stack, as an app's (a split view's detail has none): a list's rows push on iPhone.
       CatalogDetailStack {
-        PageContent(page: model.page).kitPageChange(model.page)
+        // iPhone: the split view counts the page behind its list as on screen until it was opened once, and the first
+        // page slid in as the one before it.
+        PageContent(page: model.page)
+          .kitPageChange(model.page, isAnimated: platformIdiom != .phone || compactColumn == .detail)
       }
       .environment(\.kitIdiom, model.idiom ?? platformIdiom)
       .modifier(InactiveOverride(isOn: model.inactiveWindow))
