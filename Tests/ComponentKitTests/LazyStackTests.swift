@@ -1,10 +1,21 @@
 import Combine
+import Dispatch
 import SwiftUI
 import Testing
 
 @testable import ComponentKit
 
 // MARK: - Lazy stack
+
+/// The processor time this thread has used, where the system tells: on a busy Mac the clock on the wall counted the other
+/// programs' turns too, and the test failed for them.
+private func workTime() -> Duration {
+  #if canImport(Darwin)
+    .nanoseconds(Int64(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)))
+  #else
+    .nanoseconds(Int64(DispatchTime.now().uptimeNanoseconds))
+  #endif
+}
 
 /// Thousands of rows streamed into one stack in batches (Code's Find with 3,500 matches), the rows on screen measuring
 /// as they come with uneven heights, then scrolled through: planning stays quick, and the placeholders far from the
@@ -14,8 +25,7 @@ import Testing
   model.update(ContLazyWindow(top: 0, bottom: 832, height: 832))
   var redraws = 0
   var subscriptions: [AnyCancellable] = []
-  let clock = ContinuousClock()
-  let start = clock.now
+  let start = workTime()
   var ids: [AnyHashable] = []
   for batch in 0..<20 {
     let new = (batch * 250..<(batch + 1) * 250).map(AnyHashable.init)
@@ -34,7 +44,7 @@ import Testing
     let top = CGFloat(step) * 400
     model.update(ContLazyWindow(top: top, bottom: top + 832, height: 832))
   }
-  let elapsed = clock.now - start
+  let elapsed = workTime() - start
   print("lazy stack: \(elapsed), \(redraws) redraws")
   #if os(Android)
     let limit = Duration.seconds(20)  // A debug build on a tablet.
