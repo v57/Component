@@ -86,6 +86,9 @@ struct ContSidebarActivity: View {
           Text(verbatim: detail).kitFont(.caption).foregroundStyle(.kitSecondary).lineLimit(1)
         }
       }
+      // The card's animation is for lines that come and go: "1 terminal running" faded into "2 terminals running" on top
+      // of it.
+      .contentTransition(.identity)
       Spacer(minLength: 0)
       if pushes { KitPushChevron() }
     }
