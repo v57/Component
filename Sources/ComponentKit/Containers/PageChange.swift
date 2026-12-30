@@ -515,7 +515,8 @@ struct ContWindowLight: View {
   @Environment(\.kitPageHue) private var hue
   @Environment(\.kitWindowIsActive) private var isActive
   @Environment(\.kitAnimates) private var animates
-  @State private var shown: Hue?
+  /// The hue it comes from while it changes. The one it shows is always the environment's: a copy of it missed a hue
+  /// set while the window opened (Hub's first page), and the sidebar stayed dark until the next page.
   @State private var before: Hue?
   @State private var progress = 1.0
 
@@ -530,8 +531,8 @@ struct ContWindowLight: View {
             ContGlow(hue: before, pageWidth: page.width, start: start)
               .modifier(ContPageFading(progress: progress, isComing: false))
           }
-          if let shown {
-            ContGlow(hue: shown, pageWidth: page.width, start: start)
+          if let hue {
+            ContGlow(hue: hue, pageWidth: page.width, start: start)
               .modifier(ContPageFading(progress: progress, isComing: true))
           }
         }
@@ -540,10 +541,8 @@ struct ContWindowLight: View {
     .clipped()
     .allowsHitTesting(false)
     .accessibilityHidden(true)
-    .onAppear { shown = hue }
-    .onChange(of: hue) { old, new in
+    .onChange(of: hue) { old, _ in
       before = old
-      shown = new
       guard isActive, animates else { return }
       progress = 0
       withAnimation(.linear(duration: 0.13).kitSlowed) { progress = 1 }
