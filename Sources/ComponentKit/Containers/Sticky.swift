@@ -418,6 +418,17 @@ extension View {
   }
 }
 
+/// The view's own rectangle and as much below it.
+private struct ContReachingDown: Shape {
+  let distance: CGFloat
+
+  init(by distance: CGFloat) { self.distance = distance }
+
+  func path(in rect: CGRect) -> Path {
+    Path(CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + distance))
+  }
+}
+
 private struct ContStickyHost: ViewModifier {
   let spacing: CGFloat
   let topGap: CGFloat
@@ -450,16 +461,19 @@ private struct ContStickyHost: ViewModifier {
           let docked = table.items.compactMap { item in
             registry.docked.contains(item.id) ? copies.last { $0.id == item.id } : nil
           }
-          Color.clear
-            .overlay(alignment: .bottom) {
-              if !docked.isEmpty {
-                ContStickyDock(copies: docked, registry: registry)
-                  .environment(\.contStickyScroll, scroll)
-                  .padding(EdgeInsets(top: 0, leading: sideInset, bottom: bottomGap, trailing: sideInset))
+          GeometryReader { geometry in
+            Color.clear
+              .overlay(alignment: .bottom) {
+                if !docked.isEmpty {
+                  ContStickyDock(copies: docked, registry: registry)
+                    .environment(\.contStickyScroll, scroll)
+                    .padding(EdgeInsets(top: 0, leading: sideInset, bottom: bottomGap, trailing: sideInset))
+                }
               }
-            }
-            // The fade behind the dock reaches past it: the sidebar ends it.
-            .clipped()
+              // The fade behind the dock reaches past it: the sidebar ends it, under the bottom bar. Ended at the
+              // bar's top it was a hard line, with the rows bright again between the dock and the bar's own fade.
+              .clipShape(ContReachingDown(by: geometry.safeAreaInsets.bottom))
+          }
         }
         .onAppear {
           registry.onChange = { revision &+= 1 }
