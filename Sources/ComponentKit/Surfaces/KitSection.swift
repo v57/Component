@@ -802,9 +802,9 @@ extension KitSection where Icon == SizedLiveIcon, Accessory == EmptyView {
 // MARK: - Reveal
 
 /// The rows go soft at the card's lower edge as it passes over them, opening or closing; nothing is drawn at rest.
-private struct ContFoldEdge: ViewModifier, @preconcurrency Animatable {
+private struct ContFoldEdge: ViewModifier, Animatable {
   var progress: Double
-  var animatableData: Double {
+  nonisolated var animatableData: Double {
     get { progress }
     set { progress = newValue }
   }

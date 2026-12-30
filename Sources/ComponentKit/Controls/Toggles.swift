@@ -171,13 +171,13 @@ struct CtlSwitchTrack: View {
 }
 
 /// The knob, stretched along its way and round again where it lands.
-private struct CtlSwitchKnob: View, @preconcurrency Animatable {
+private struct CtlSwitchKnob: View, Animatable {
   var progress: Double
   let size: CGFloat
   let travel: CGFloat
   let stretches: Bool
 
-  var animatableData: Double {
+  nonisolated var animatableData: Double {
     get { progress }
     set { progress = newValue }
   }

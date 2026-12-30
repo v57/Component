@@ -212,14 +212,14 @@ struct ContSelectionPlate: View {
 }
 
 /// Draws the plate between its start and its row, and leaves a trace of where it is.
-private struct ContPlatePose: ViewModifier, @preconcurrency Animatable {
+private struct ContPlatePose: ViewModifier, Animatable {
   let flight: ContPlateFlight
   var time: Double
   let frame: CGRect
   let card: AnyHashable?
   let selection: ContSidebarSelection?
 
-  var animatableData: Double {
+  nonisolated var animatableData: Double {
     get { time }
     set { time = newValue }
   }

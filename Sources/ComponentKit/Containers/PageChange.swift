@@ -327,9 +327,9 @@ extension AnyTransition {
   @MainActor static var contStays: AnyTransition { .modifier(active: ContStays(progress: 0), identity: ContStays(progress: 1)) }
 }
 
-private struct ContStays: ViewModifier, @preconcurrency Animatable {
+private struct ContStays: ViewModifier, Animatable {
   var progress: Double
-  var animatableData: Double {
+  nonisolated var animatableData: Double {
     get { progress }
     set { progress = newValue }
   }
@@ -413,10 +413,10 @@ private struct ContPageLight: View {
 }
 
 /// How much of a light shows as the page's hue changes: the old one pales, passes to the new one, and that one grows.
-private struct ContPageFading: ViewModifier, @preconcurrency Animatable {
+private struct ContPageFading: ViewModifier, Animatable {
   var progress: Double
   let isComing: Bool
-  var animatableData: Double {
+  nonisolated var animatableData: Double {
     get { progress }
     set { progress = newValue }
   }
@@ -480,10 +480,10 @@ private struct ContPageShows: ViewModifier {
   }
 }
 
-private struct ContPageLit: ViewModifier, @preconcurrency Animatable {
+private struct ContPageLit: ViewModifier, Animatable {
   var progress: Double
   let isShown: Bool
-  var animatableData: Double {
+  nonisolated var animatableData: Double {
     get { progress }
     set { progress = newValue }
   }
@@ -556,7 +556,7 @@ private struct ContMovingPart<Ground: View>: ViewModifier {
 }
 
 /// Draws a part between its place on the page before and its place on this one.
-private struct ContPagePose<Ground: View>: ViewModifier, @preconcurrency Animatable {
+private struct ContPagePose<Ground: View>: ViewModifier, Animatable {
   let page: ContPageInstance
   let id: UUID
   let kind: ContPagePart.Kind
@@ -564,7 +564,7 @@ private struct ContPagePose<Ground: View>: ViewModifier, @preconcurrency Animata
   var enter: Double
   let arrival: ContPageMove
 
-  var animatableData: Double {
+  nonisolated var animatableData: Double {
     get { enter }
     set { enter = newValue }
   }
