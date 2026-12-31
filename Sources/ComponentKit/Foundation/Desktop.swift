@@ -350,6 +350,34 @@ extension KitDesktop {
     #endif
   }
 
+  /// Hands files, links or text to another app through the system's share sheet, and says whether one took them (false
+  /// when the user closed the sheet). On the Mac the menu opens under the pointer; on Android the answer is always
+  /// true, as the system doesn't tell. Off Apple platforms and Android nothing opens.
+  ///
+  /// An app that can't take everything in `items` isn't in the sheet: share a video alone and copy its caption first
+  /// (`KitPasteboard.copy`), since most video apps take no text with it.
+  ///
+  /// ```swift
+  /// KitPasteboard.copy(caption)
+  /// if await KitDesktop.share([video]) { markShared() }
+  /// ```
+  @MainActor @discardableResult
+  public static func share(_ items: [Any]) async -> Bool {
+    guard !items.isEmpty else { return false }
+    #if os(iOS) || os(visionOS)
+      return await DesktopSharing.share(items)
+    #elseif canImport(AppKit)
+      return await DesktopSharing.share(items)
+    #elseif os(Android)
+      // An app's own file goes to the share sheet (`SystemFiles.reveal`); text and links have no way there yet.
+      guard let file = items.lazy.compactMap({ $0 as? URL }).first(where: \.isFileURL) else { return false }
+      SystemFiles.reveal(file)
+      return true
+    #else
+      return false
+    #endif
+  }
+
   /// The icon the file manager shows for a file, folder or app (Finder's on the Mac, already in its shape: draw it with
   /// `KitAppIcon(image:isShaped: true)` or as it is); nil where the system has none to give.
   ///
@@ -472,6 +500,54 @@ extension KitDesktop {
 #endif
 
 #if os(iOS) || os(visionOS)
+  /// The share sheet over the key window, as one await.
+  @MainActor
+  private enum DesktopSharing {
+    static func share(_ items: [Any]) async -> Bool {
+      guard let presenter = DesktopExporter.topViewController() else { return false }
+      return await withCheckedContinuation { continuation in
+        let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        sheet.completionWithItemsHandler = { _, completed, _, _ in continuation.resume(returning: completed) }
+        // On iPad it's a popover, which needs a place: the middle of the window, with no arrow.
+        if let popover = sheet.popoverPresentationController, let view = presenter.view {
+          popover.sourceView = view
+          popover.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 0, height: 0)
+          popover.permittedArrowDirections = []
+        }
+        presenter.present(sheet, animated: true)
+      }
+    }
+  }
+#elseif canImport(AppKit)
+  /// The Mac's share menu under the pointer, as one await.
+  @MainActor
+  private final class DesktopSharing: NSObject, @preconcurrency NSSharingServicePickerDelegate {
+    private var continuation: CheckedContinuation<Bool, Never>?
+    /// The menu on screen keeps its delegate alive until it answers.
+    private static var current: DesktopSharing?
+
+    static func share(_ items: [Any]) async -> Bool {
+      guard let window = NSApp.keyWindow, let view = window.contentView else { return false }
+      let sharing = DesktopSharing()
+      current = sharing
+      defer { current = nil }
+      return await withCheckedContinuation { continuation in
+        sharing.continuation = continuation
+        let picker = NSSharingServicePicker(items: items)
+        picker.delegate = sharing
+        let point = view.convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        picker.show(relativeTo: CGRect(x: point.x, y: point.y, width: 1, height: 1), of: view, preferredEdge: .minY)
+      }
+    }
+
+    func sharingServicePicker(_ picker: NSSharingServicePicker, didChoose service: NSSharingService?) {
+      continuation?.resume(returning: service != nil)
+      continuation = nil
+    }
+  }
+#endif
+
+#if os(iOS) || os(visionOS)
   /// The system's exporter over the key window (Files' "Save to…" for a file or folder), as one await.
   @MainActor
   final class DesktopExporter: NSObject, UIDocumentPickerDelegate {
@@ -503,7 +579,7 @@ extension KitDesktop {
     }
 
     /// The view controller on top in the foreground scene's key window.
-    private static func topViewController() -> UIViewController? {
+    static func topViewController() -> UIViewController? {
       let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
       let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
       let window = scene?.windows.first { $0.isKeyWindow && $0.windowLevel == .normal }
