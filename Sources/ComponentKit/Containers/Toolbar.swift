@@ -1,9 +1,8 @@
 import SwiftUI
 
 // The toolbar's pieces (the Toolbars and Toolbar compacting boards): the rich title on the leading side, tools in card
-// groups, the "…" of what didn't fit and the compacting rule (labelled → icon-only → folded by priority into "…"). The
-// window's own toolbar is `kitToolbar` (KitToolbar.swift), which compacts by that rule; the pieces also serve a system
-// toolbar.
+// groups and the "…" of what didn't fit. The window's own toolbar is `kitToolbar` (KitToolbar.swift), which compacts by
+// the rule in ToolbarPlan.swift; the pieces also serve a system toolbar.
 
 // MARK: - Title
 
@@ -70,13 +69,85 @@ public struct KitTitle: View {
   }
 
   public var body: some View {
-    RichHeader(
-      title: title, size: .title, systemImage: systemImage, hue: hue, status: status, meta: { MetaLine(meta) },
-      accessory: { EmptyView() })
+    ContTitleBody(title: title, meta: meta, systemImage: systemImage, hue: hue, status: status)
       .fixedSize(horizontal: false, vertical: true)
       .accessibilityElement(children: .combine)
       .accessibilityAddTraits(.isHeader)
   }
+}
+
+/// The title in the form its bar has room for: whole parts of the status, as many as fit, then the name cut at its end
+/// (a file's in its middle), then the icon alone. What folded into "…" and matters to the page is said first.
+private struct ContTitleBody: View {
+  let title: KitString
+  let meta: [String]
+  let systemImage: String
+  let hue: Hue
+  let status: WorkStatus
+  @Environment(\.contTitle) private var bar
+  @Environment(\.contMeasuringCopy) private var isMeasuringCopy
+
+  var body: some View {
+    if let bar {
+      switch bar.form {
+      case .tile:
+        icon.frame(maxHeight: .infinity).accessibilityLabel(title).help(title)
+      case .first:
+        // Only measured: what the status takes, without the name.
+        header(name: .empty, parts: Array(meta.prefix(1)))
+      default:
+        let parts = bar.says + (bar.saysOwn ? (bar.form == .short ? Array(meta.prefix(1)) : meta) : [])
+        header(name: title, parts: parts)
+          .preference(key: ContTitleIsWorking.self, value: !isMeasuringCopy && status.isWorking)
+      }
+    } else {
+      RichHeader(
+        title: title, size: .title, systemImage: systemImage, hue: hue, status: status, meta: { MetaLine(meta) },
+        accessory: { EmptyView() })
+    }
+  }
+
+  private var icon: some View {
+    SizedLiveIcon(systemImage: systemImage, hue: hue, status: isMeasuringCopy ? .idle : status, size: .title)
+  }
+
+  private func header(name: KitString, parts: [String]) -> some View {
+    RichHeader(Text(name), size: .title, icon: { icon }, meta: {
+      if parts.count > 1 {
+        ViewThatFits(in: .horizontal) {
+          ForEach(Array(stride(from: parts.count, through: 1, by: -1)), id: \.self) { count in
+            MetaLine(Array(parts.prefix(count)))
+          }
+        }
+      } else {
+        MetaLine(parts)
+      }
+    }, accessory: { EmptyView() })
+    .truncationMode(Self.isFile(name) ? .middle : .tail)
+  }
+
+  /// A name with an extension: what it is stands at its end.
+  private static func isFile(_ name: KitString) -> Bool {
+    guard case .verbatim(let name) = name.storage, let dot = name.lastIndex(of: "."), dot != name.startIndex else { return false }
+    let end = name[name.index(after: dot)...]
+    return (1...8).contains(end.count) && end.allSatisfy { $0.isLetter || $0.isNumber }
+  }
+}
+
+/// How a kit bar wants its `KitTitle` drawn; `nil` outside one.
+struct ContTitleForm: Equatable {
+  enum Form { case whole, short, tile, first }
+  var form: Form = .whole
+  /// What the status says of what is in the "…" menu.
+  var says: [String] = []
+  /// Whether its own status is still said after that.
+  var saysOwn = true
+}
+
+/// Whether the title's work runs, so the bar holds still under the finger that started it.
+struct ContTitleIsWorking: PreferenceKey {
+  static let defaultValue = false
+  static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
 // MARK: - In a system toolbar
@@ -294,6 +365,22 @@ extension View {
   public func kitToolOn(_ isOn: Bool) -> some View {
     environment(\.contToolIsOn, isOn)
   }
+
+  /// A count on a tool that stays when its word goes (commits to push): after the word, beside the icon alone, and in
+  /// its row of the "…" menu. `nil` and 0 show none. VoiceOver reads it after the tool's name.
+  ///
+  /// ```swift
+  /// Button("Push", systemImage: "arrow.up.to.line") { … }.kitToolCount(ahead, .attention)
+  /// ```
+  public func kitToolCount(_ count: Int?, _ meaning: Count.Meaning = .info) -> some View {
+    environment(\.contToolCount, count.flatMap { $0 == 0 ? nil : ContToolCount(value: $0, meaning: meaning) })
+  }
+}
+
+/// A tool's count (`kitToolCount`).
+struct ContToolCount: Equatable, Sendable {
+  var value: Int
+  var meaning: Count.Meaning
 }
 
 /// The flexible space after the kit's title on macOS 26, which keeps the tools at the trailing edge.
@@ -351,9 +438,8 @@ private struct ContToolStyleButton: View {
   @Environment(\.kitToolbarIconOnly) private var toolbarIconOnly
 
   var body: some View {
-    let iconOnly = iconOnly || toolbarIconOnly
     ContToolButtonStyle(iconOnly: iconOnly).makeBody(configuration: configuration)
-      .labelStyle(ContToolLabelStyle(iconOnly: iconOnly))
+      .labelStyle(ContToolLabelStyle(iconOnly: iconOnly, isCompacted: toolbarIconOnly))
   }
 }
 
@@ -379,25 +465,27 @@ extension ButtonStyle where Self == KitToolButtonStyle {
 public struct ToolGroup<Content: View>: View {
   var iconOnly: Bool
   @ViewBuilder var content: Content
+  /// What its tools are called on the next page, where `content` doesn't show them (a bar's own group).
+  var names: (@MainActor () -> [String])?
   @Environment(\.kitIdiom) private var idiom
-  @Environment(\.kitToolbarIconOnly) private var toolbarIconOnly
 
   public init(iconOnly: Bool = false, @ViewBuilder content: () -> Content) {
     self.iconOnly = iconOnly
     self.content = content()
   }
 
+  init(iconOnly: Bool, names: @escaping @MainActor () -> [String], @ViewBuilder content: () -> Content) {
+    self.iconOnly = iconOnly
+    self.names = names
+    self.content = content()
+  }
+
   public var body: some View {
-    let iconOnly = iconOnly || toolbarIconOnly
-    HStack(spacing: 2) { content }
-      .environment(\.contInToolGroup, true)
-      .buttonStyle(ContToolButtonStyle(iconOnly: iconOnly))
-      .labelStyle(ContToolLabelStyle(iconOnly: iconOnly))
-      .menuStyle(.button)
-      .menuIndicator(.hidden)
-      .padding(.horizontal, idiom.size(3, touch: 4))
+    HStack(spacing: ContMetrics.toolSpacing) { content }
+      .contTools(iconOnly: iconOnly)
+      .padding(.horizontal, ContMetrics.toolGroupPadding(idiom))
       .frame(height: ContMetrics.toolGroupHeight(idiom))
-      .contPagePart(.toolGround, tools: { [content] in ContToolNames.names(in: content) }) {
+      .contPagePart(.toolGround, tools: { [content, names] in names?() ?? ContToolNames.names(in: content) }) {
         SurfaceShape(surface: .card, cornerRadius: ContMetrics.toolGroupRadius(idiom))
       }
       .fixedSize()
@@ -447,18 +535,80 @@ public struct ToolSeparator: View {
   }
 }
 
-/// A tool's icon and title, 6pt apart; icon-only keeps just the icon.
+extension View {
+  /// The look of a tool group's tools on the buttons and labels inside.
+  func contTools(iconOnly: Bool) -> some View {
+    modifier(ContTools(iconOnly: iconOnly))
+  }
+}
+
+private struct ContTools: ViewModifier {
+  let iconOnly: Bool
+  @Environment(\.kitToolbarIconOnly) private var toolbarIconOnly
+
+  func body(content: Content) -> some View {
+    content
+      .environment(\.contInToolGroup, true)
+      .buttonStyle(ContToolButtonStyle(iconOnly: iconOnly))
+      .labelStyle(ContToolLabelStyle(iconOnly: iconOnly, isCompacted: toolbarIconOnly))
+      .menuStyle(.button)
+      .menuIndicator(.hidden)
+  }
+}
+
+/// A tool's icon and title, 6pt apart; icon-only keeps just the icon. In a toolbar that gets narrower the word fades
+/// where it stands, then the tool closes around its icon.
 struct ContToolLabelStyle: LabelStyle {
+  /// The group shows icons alone at any width.
   var iconOnly: Bool
+  /// The toolbar has no room for the word now.
+  var isCompacted = false
 
   func makeBody(configuration: Configuration) -> some View {
-    if iconOnly {
+    ContToolLabel(configuration: configuration, iconOnly: iconOnly, isCompacted: isCompacted)
+  }
+}
+
+private struct ContToolLabel: View {
+  let configuration: LabelStyleConfiguration
+  let iconOnly: Bool
+  let isCompacted: Bool
+  @Environment(\.kitIdiom) private var idiom
+  @Environment(\.contToolCount) private var count
+
+  var body: some View {
+    let hidesTitle = iconOnly || isCompacted
+    // The button keeps a word's room at both ends, which an icon alone gives back (at its end the count does). A tool
+    // that is only a word keeps it in every form.
+    let room = isCompacted && !iconOnly ? ContMetrics.toolPadding(idiom) : 0
+    HStack(spacing: 0) {
+      // One view in both forms, so the icon stays as its word goes.
       configuration.iconAlone.kitFont(.body).fontWeight(.medium)
-    } else {
-      HStack(spacing: 6) {
-        configuration.icon.kitFont(.body).fontWeight(.medium)
-        configuration.title
+        .accessibilityHidden(!hidesTitle)
+      if !hidesTitle {
+        configuration.title.padding(.leading, 6).modifier(ContBarPart())
       }
+    }
+    // As wide as what it gives back, or a narrow icon would end up beside the middle.
+    .frame(minWidth: count == nil ? room * 2 : room)
+    .padding(.leading, -room)
+    .padding(.trailing, count == nil ? -room : 0)
+  }
+}
+
+/// A part of a toolbar that goes fades at once, before its room closes; one that comes waits for its room. Not in a bar
+/// that has just appeared.
+struct ContBarPart: ViewModifier {
+  @Environment(\.contBarStage) private var stage
+
+  func body(content: Content) -> some View { content.transition(transition) }
+
+  private var transition: AnyTransition {
+    let leaves = AnyTransition.opacity.animation(.linear(duration: 0.05).kitSlowed)
+    return switch stage {
+    case .measuring: .identity
+    case .placed: .asymmetric(insertion: .identity, removal: leaves)
+    case .live: .asymmetric(insertion: .opacity.animation(.kitFast.delay(0.06)), removal: leaves)
     }
   }
 }
@@ -474,9 +624,16 @@ struct ContToolLabelStyle: LabelStyle {
 /// ```
 public struct ToolbarOverflow<Content: View>: View {
   var content: Content
+  /// Tools in the menu whose popovers and shortcuts still work: they stand hidden where the button is.
+  var presenters: AnyView?
   @State private var isOpen = false
 
   public init(@ViewBuilder content: () -> Content) { self.content = content() }
+
+  init(presenters: AnyView, @ViewBuilder content: () -> Content) {
+    self.content = content()
+    self.presenters = presenters
+  }
 
   public var body: some View {
     ToolGroup(iconOnly: true) {
@@ -485,36 +642,7 @@ public struct ToolbarOverflow<Content: View>: View {
         .kitMenu(isPresented: $isOpen) { content }
         .accessibilityLabel("More")
     }
-  }
-}
-
-/// The compacting rule, apart from views.
-enum ContToolbarPlan {
-  struct Step: Hashable {
-    var labelled: Bool
-    var folded: Set<Int>
-  }
-
-  /// Every form the toolbar steps through, widest first: labelled; icon-only; then icon-only with one more tool folded
-  /// each step, lowest priority first (the later tool first on a tie). `nil` never folds (a slot without a menu).
-  static func steps(priorities: [Int?]) -> [Step] {
-    var steps = [Step(labelled: true, folded: []), Step(labelled: false, folded: [])]
-    let order = priorities.enumerated()
-      .compactMap { index, priority in priority.map { (index, $0) } }
-      .sorted { $0.1 != $1.1 ? $0.1 < $1.1 : $0.0 > $1.0 }
-      .map(\.0)
-    var folded = Set<Int>()
-    for index in order {
-      folded.insert(index)
-      steps.append(Step(labelled: false, folded: folded))
-    }
-    return steps
-  }
-
-  /// The first form whose measured width fits `available`, or the last (the smallest) when none does or none is
-  /// measured yet. A form not measured yet doesn't fit.
-  static func firstFit(widths: [CGFloat?], available: CGFloat) -> Int {
-    widths.firstIndex { width in width.map { $0 <= available + 0.5 } ?? false } ?? max(0, widths.count - 1)
+    .background { presenters }
   }
 }
 

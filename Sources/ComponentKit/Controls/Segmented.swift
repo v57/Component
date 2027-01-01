@@ -125,6 +125,9 @@ public struct KitSegmented<Value: Hashable>: View {
   @Environment(\.kitSegmentedStyle) private var style
   @Environment(\.kitIdiom) private var idiom
   @Environment(\.contInToolbar) private var inToolbar
+  @Environment(\.contSwitcherForm) private var form
+  @Environment(\.contSwitcherMemory) private var memory
+  @State private var listsViews = false
   @FocusState private var focus: Value?
   @State private var carried = ContCarried<Value>()
   @Namespace private var namespace
@@ -147,11 +150,57 @@ public struct KitSegmented<Value: Hashable>: View {
   }
 
   public var body: some View {
+    if inToolbar, form == .button, !allHaveIcons {
+      pickButton
+    } else {
+      row
+    }
+  }
+
+  private var row: some View {
     let metrics = CtlSegmentMetrics(style: style, idiom: idiom, inToolbar: inToolbar)
+    let inSight = viewsInSight
+    return segmentRow(metrics, inSight: inSight)
+  }
+
+  /// The views the toolbar has room for; `nil` is all of them.
+  private var viewsInSight: ClosedRange<Int>? {
+    guard inToolbar, case .views(let count) = form, let chosen = segments.firstIndex(where: { $0.value == selection })
+    else { return nil }
+    return ContToolbarPlan.views(left: count, of: segments.count, chosen: chosen, kept: memory?.kept)
+  }
+
+  private var allHaveIcons: Bool { segments.allSatisfy { $0.systemImage != nil } }
+
+  /// The toolbar has room for one view: the chosen one's name, as wide as the longest, which opens the list of them.
+  private var pickButton: some View {
+    ToolGroup {
+      Button { listsViews.toggle() } label: {
+        HStack(spacing: 5) {
+          ZStack(alignment: .leading) {
+            ForEach(segments) { Text($0.label).hidden() }
+            Text(segments.first { $0.value == selection }?.label ?? .empty)
+              .foregroundStyle(CtlChosenTint(part: .words))
+          }
+          Image(systemName: "chevron.down")
+            .font(.system(size: idiom.size(9, touch: 11), weight: .semibold))
+            .foregroundStyle(.kitSecondary)
+        }
+      }
+      .kitToolOn(listsViews)
+      .kitMenu(isPresented: $listsViews) { KitMenuOptions(selection: $selection, segments: segments) }
+      .accessibilityLabel(segments.first { $0.value == selection }?.label ?? .empty)
+    }
+  }
+
+  @ViewBuilder private func segmentRow(_ metrics: CtlSegmentMetrics, inSight: ClosedRange<Int>?) -> some View {
+    let shownSegments = inSight.map { Array(segments[$0]) } ?? segments
     let shown = carried.value ?? selection
     HStack(spacing: 0) {
-      ForEach(segments) { segment in
+      ForEach(shownSegments) { segment in
         Button {
+          // What was beside it when it was chosen stays beside it, so nothing moves under the click.
+          memory?.kept = inSight
           if carried.opens() { withAnimation(.kitGlide) { selection = segment.value } }
         } label: {
           CtlSegmentLabel(
@@ -167,6 +216,12 @@ public struct KitSegmented<Value: Hashable>: View {
         .modifier(CtlCarryFrame(value: segment.value, carried: carried, isOn: segment.isEnabled))
         .focused($focus, equals: segment.value)
         .accessibilityAddTraits(segment.value == selection ? .isSelected : [])
+      }
+      if inSight != nil {
+        Button("More", systemImage: "chevron.down") { listsViews.toggle() }
+          .contTools(iconOnly: true)
+          .kitToolOn(listsViews)
+          .kitMenu(isPresented: $listsViews) { KitMenuOptions(selection: $selection, segments: segments) }
       }
     }
     .padding(metrics.trackPadding)
@@ -197,6 +252,44 @@ public struct KitSegmented<Value: Hashable>: View {
     focus = segments[next].value
     return .handled
   }
+}
+
+/// A segmented control, as a toolbar sees it: how many views it has, and whether each has an icon.
+struct ContSwitcherInfo: Equatable {
+  var count: Int
+  var hasIcons: Bool
+
+  /// The one in `view`, through the modifiers on it (a help, a frame).
+  @MainActor static func find(in view: Any) -> ContSwitcherInfo? {
+    if let switcher = view as? any ContSwitcherView { return switcher.switcherInfo }
+    if let modified = view as? any ContModifiedView { return find(in: modified.modifiedView) }
+    return nil
+  }
+}
+
+@MainActor protocol ContSwitcherView {
+  var switcherInfo: ContSwitcherInfo { get }
+}
+
+extension KitSegmented: ContSwitcherView {
+  var switcherInfo: ContSwitcherInfo {
+    ContSwitcherInfo(count: segments.count, hasIcons: segments.allSatisfy { $0.systemImage != nil })
+  }
+}
+
+protocol ContModifiedView {
+  var modifiedView: Any { get }
+}
+
+extension ModifiedContent: ContModifiedView {
+  var modifiedView: Any { content }
+}
+
+/// What a switcher in a toolbar remembers, shared by the one on screen and its measured copies: the views that were in
+/// sight when one of them was chosen.
+@MainActor @Observable
+final class ContSwitcherMemory {
+  var kept: ClosedRange<Int>?
 }
 
 extension KitSegmented where Value: KitOption {

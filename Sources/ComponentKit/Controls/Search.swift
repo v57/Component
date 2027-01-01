@@ -20,6 +20,7 @@ public struct KitSearchField<Scope: KitOption>: View {
   @Environment(\.kitIdiom) private var idiom
   /// In a bar the content scrolls on under: the field draws opaque over the bar's ground.
   @Environment(\.contBarGround) private var barGround
+  @Environment(\.contBarSearch) private var barSearch
 
   /// A search with a scope pop-up over `scopes`. The prompt and count are keys (literals), looked up in the app's
   /// strings.
@@ -121,6 +122,16 @@ public struct KitSearchField<Scope: KitOption>: View {
     .ctlFieldRing(isFocused || failed, hue: failed ? .red : .accent, cornerRadius: metrics.radius)
     .contentShape(shape)
     .onTapGesture { isFocused = true }
+    .onAppear {
+      barSearch?.fieldAppeared()
+      if barSearch?.takeFocus() == true { isFocused = true }
+    }
+    .onChange(of: isFocused) { _, isFocused in
+      if barSearch?.focusChanged(isFocused) == false { self.isFocused = false }
+    }
+    .onChange(of: barSearch?.isOpen) { _, isOpen in
+      if isOpen == false, isFocused { isFocused = false }
+    }
     .animation(.kit, value: status)
     .animation(.kitFast, value: text.isEmpty)
     .accessibilityElement(children: .contain)

@@ -106,7 +106,16 @@ KitSection("Projects", meta: "On your devices", systemImage: "folder") {
 ## Toolbar
 
 The kit's toolbar sits in the window's title bar (under the status bar on iPhone and iPad) in place of the system
-toolbar. As room runs out, tools fold into a trailing "…" menu, lowest priority first.
+toolbar. As room runs out:
+
+1. fields get narrower;
+2. search becomes a button, then tools lose their words group by group, and views become icons or one button;
+3. the title's status keeps its first part, and the key tool loses its word;
+4. tools leave for a trailing "…" menu one at a time, lowest priority first;
+5. the title's name is cut, then only its icon is left.
+
+The primary button, the title and slots without a menu never leave. A wider form comes back 12 points after its limit,
+and what the bar's own tools change waits until the pointer has left it.
 
 ```swift
 HistoryView()
@@ -127,7 +136,13 @@ HistoryView()
 |---|---|
 | `kitToolbar(_:meta:systemImage:hue:status:tools:)` | The toolbar named by the rich title. Other forms take any title view, `navigation:` before the title, or `isPresented:` to show it only sometimes. |
 | `KitToolbar(title:tools:)` | The bar as a view. |
-| `ToolbarSlot(_:)`, `ToolbarSlot(priority:_:menu:)` | A tool that never folds; one that folds into the "…" menu as `menu`. Plain views in the builder never fold. |
+| `ToolbarSlot(_:)`, `ToolbarSlot(priority:_:menu:)` | A tool that never folds; one that folds into the "…" menu as `menu`. Plain views in the builder never fold. A `KitSegmented` in a slot becomes icons, or one button that opens its list. |
+| `ToolbarSlot.tools(priority:iconOnly:_:)`, `ToolbarTool` | A group whose tools leave one at a time, each its own row in "…" (or the rows of its `menu:`). `ToolbarTool(.key)` keeps its word longest and never leaves; `.stays` never leaves. |
+| `ToolbarSlot.path(priority:_:)` | A path with chevrons (project, scheme, device) that loses its first part first. |
+| `ToolbarSlot.search(text:prompt:status:count:isSearching:priority:)` | The page's search: a field, then a button that opens it. On iPhone it takes the whole bar while in use. |
+| `ToolbarSlot.field(width:_:)` | A field that only gets narrower (a web address). |
+| `saidInTitle(_:)` (on a slot) | What the title's status says of the slot once it is in "…". |
+| `kitToolCount(_:_:)` | A count on a tool that stays when its word goes. |
 | `ToolGroup(iconOnly:content:)`, `ToolSeparator` | A card of tools; a chevron or hairline between tools. |
 | `kitToolOn(_:)` | Draws a tool as on (the inspector shown). |
 | `KitTitle(_:meta:systemImage:hue:status:)` | The rich title: live icon, name, status line. |

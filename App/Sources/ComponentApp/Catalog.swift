@@ -383,7 +383,7 @@ struct CatalogSidebar: View {
 // MARK: - Toolbar
 
 /// The catalog's controls: appearance, accent, idiom, Increase Contrast and an inactive window. As the window narrows
-/// they go icon-only, then fold into the "…" menu, the chips first and the appearance last.
+/// they lose their words, then leave for the "…" menu, the two toggles first and the appearance last.
 enum CatalogToolbar {
   @MainActor @ToolbarSlotBuilder
   static func tools(_ model: CatalogModel) -> [ToolbarSlot] {
@@ -425,15 +425,13 @@ enum CatalogToolbar {
           options: [("Platform", KitIdiom?.none), ("Mac", .mac), ("iPad", .pad), ("iPhone", .phone)])
       }
     }
-    ToolbarSlot(priority: 0) {
-      ChipTrack {
-        Toggle("Contrast", isOn: $model.increaseContrast)
-        Toggle("Inactive", isOn: $model.inactiveWindow)
-      }
-      .help("Increase Contrast and an inactive window")
-    } menu: {
-      Toggle("Increase Contrast", isOn: $model.increaseContrast)
-      Toggle("Inactive Window", isOn: $model.inactiveWindow)
+    ToolbarSlot.tools(priority: 0) {
+      Button("Contrast", systemImage: "circle.righthalf.filled.inverse") { model.increaseContrast.toggle() }
+        .kitToolOn(model.increaseContrast)
+        .help("Increase Contrast")
+      Button("Inactive", systemImage: "macwindow") { model.inactiveWindow.toggle() }
+        .kitToolOn(model.inactiveWindow)
+        .help("An inactive window")
     }
   }
 }

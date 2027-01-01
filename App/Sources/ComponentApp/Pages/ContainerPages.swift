@@ -810,39 +810,31 @@ struct ToolbarPage: View {
       }
       SpecimenSection(
         "The kit's toolbar",
-        note: "Drawn by the kit in the title bar instead of the system toolbar (this window's): the title, then the tools, which go icon-only, then fold into … by priority. Slots without a menu never fold. Drag the width."
+        note: "Drawn by the kit in the title bar instead of the system toolbar (this window's). Drag the width: fields get narrower and search becomes a button, then words go, then the status keeps its first part, then tools leave for … one at a time, and the name is cut last. A wider form comes back 12 points after its limit."
       ) {
         Specimen(
-          "kitToolbar, KitToolbar, ToolbarSlot", ground: .window,
+          "kitToolbar, ToolbarSlot", ground: .window,
           code: """
-            Detail()
-              .kitToolbar("History", meta: ["main", "2 to push"], systemImage: "clock", status: fetch) {
-                ToolbarSlot(priority: 1) {
-                  ToolGroup { Button("Fetch", systemImage: "arrow.down.circle") { … } }
-                } menu: {
-                  Button("Fetch", systemImage: "arrow.down.circle") { … }
+            History()
+              .kitToolbar("History", meta: ["main", "2 commits to push", "1 to pull"], systemImage: "clock", status: fetch) {
+                ToolbarSlot.tools(priority: 3) {
+                  Button("Fetch", systemImage: "arrow.clockwise") { … }
+                  Button("Pull", systemImage: "arrow.down.to.line") { … }.kitToolCount(1)
+                  ToolbarTool(.key) {                       // keeps its word longest, never leaves
+                    Button("Push", systemImage: "arrow.up.to.line") { … }.kitToolCount(2, .attention)
+                  }
                 }
-                ToolbarSlot(priority: 0) { KitSegmented(selection: $mode, segments: modes) } menu: {
+                ToolbarSlot { KitSegmented(selection: $mode, segments: modes) } menu: {   // icons, or one button
                   KitSubmenu("Mode", systemImage: "rectangle.split.2x1") { KitMenuOptions(selection: $mode, segments: modes) }
                 }
-                Button("Commit", systemImage: "checkmark") { … }.buttonStyle(.kitPrimary)   // never folds
+                .saidInTitle(mode.title)                    // the status names it once it is in …
+                ToolbarSlot.path { ToolbarTool { scheme } menu: { schemes }; ToolbarTool { device } menu: { devices } }
+                ToolbarSlot.search(text: $query, prompt: "Message, author, hash")
+                Button("Commit", systemImage: "checkmark") { … }.buttonStyle(.kitPrimary)   // never leaves
               }
-              .kitSidebarToggle(columnVisibility: $columns)   // Show Sidebar leads the bar while the sidebar is hidden
             """
         ) {
-          VStack(alignment: .leading, spacing: 14) {
-            HStack {
-              Text("Width").kitFont(.callout)
-              KitSlider("Width", value: $width, in: 140...760, valueBubble: .automatic) { "\(Int($0)) pt" }
-                .frame(maxWidth: 260)
-              Text("\(Int(width)) pt").kitFont(.mono).foregroundStyle(.kitSecondary)
-            }
-            SideScroll {
-              kitToolbar
-                .frame(width: width)
-                .background(Hue.accent.soft(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            }
-          }
+          ToolbarCompactingSpecimen()
         }
       }
       SpecimenSection(
@@ -863,18 +855,20 @@ struct ToolbarPage: View {
               } tools: { … }
             """
         ) {
-          KitToolbar {
-            ToolGroup(iconOnly: true) {
-              Button("Back", systemImage: "chevron.left") { navPlace -= 1 }.disabled(navPlace == 0)
-              Button("Forward", systemImage: "chevron.right") { navPlace += 1 }.disabled(navPlace == 2)
+          SideScroll {
+            KitToolbar {
+              ToolGroup(iconOnly: true) {
+                Button("Back", systemImage: "chevron.left") { navPlace -= 1 }.disabled(navPlace == 0)
+                Button("Forward", systemImage: "chevron.right") { navPlace += 1 }.disabled(navPlace == 2)
+              }
+            } title: {
+              KitTitle(["App.swift", "Trip.swift", "Map.swift"][navPlace], meta: ["Sources"], systemImage: "swift", hue: .orange)
+            } tools: {
+              ToolGroup { Button("Inspector", systemImage: "sidebar.right") {} }
             }
-          } title: {
-            KitTitle(["App.swift", "Trip.swift", "Map.swift"][navPlace], meta: ["Sources"], systemImage: "swift", hue: .orange)
-          } tools: {
-            ToolGroup { Button("Inspector", systemImage: "sidebar.right") {} }
+            .frame(width: 560)
+            .kitSurface(.card, cornerRadius: KitMetrics.radiusCard)
           }
-          .frame(width: 560)
-          .kitSurface(.card, cornerRadius: KitMetrics.radiusCard)
         }
       }
       SpecimenSection(
@@ -973,27 +967,188 @@ struct ToolbarPage: View {
   private func fitPhone() {
     if idiom == .phone { width = 320 }
   }
+}
 
-  private var kitToolbar: some View {
-    KitToolbar("History", meta: ["main", "2 to push"], systemImage: "clock", status: fetch.status) {
-      ToolbarSlot(priority: 1) {
-        ToolGroup {
-          Button("Fetch", systemImage: "arrow.down.circle") { fetch.start() }
-          Button("Push", systemImage: "arrow.up") { log.append("Push") }
+/// Toolbars of the apps at any width, by the kit's rule.
+struct ToolbarCompactingSpecimen: View {
+  enum Bar: String, CaseIterable, KitOption {
+    case git, query, browser, code, pages
+    var title: String { rawValue.capitalized }
+  }
+
+  @State private var bar = Self.launched
+  @State private var width: CGFloat = Self.launchedWidth ?? 760
+  @State private var fetch = SimulatedWork()
+  @State private var query = ""
+  @State private var branches = false
+  @State private var mode = "Find"
+  @State private var view = "Table"
+  @State private var page = "Localization"
+  @State private var editor = true
+  @State private var isRunning = false
+  @Environment(\.kitIdiom) private var idiom
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      SideScroll { KitSegmented(selection: $bar) }
+      RowOrStack {
+        KitSlider("Width", value: $width, in: 200...1100, valueBubble: .automatic) { "\(Int($0)) pt" }
+          .frame(width: 240)
+        HStack {
+          Text("\(Int(width)) pt").kitFont(.mono).foregroundStyle(.kitSecondary)
+          Button("Play") { play() }.buttonStyle(.kit).controlSize(.small)
         }
-      } menu: {
-        Button("Fetch", systemImage: "arrow.down.circle") { fetch.start() }
-        Button("Push", systemImage: "arrow.up") { log.append("Push") }
       }
-      ToolbarSlot(priority: 0) {
-        ToolGroup {
-          Button("Filter", systemImage: "line.3.horizontal.decrease") { filterOn.toggle() }.kitToolOn(filterOn)
+      SideScroll {
+        VStack(alignment: .leading, spacing: 4) {
+          ForEach(Self.ladder ?? [width], id: \.self) { width in
+            toolbar
+              .frame(width: width)
+              .background(Hue.accent.soft(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+          }
         }
-      } menu: {
-        Toggle("Filter", isOn: $filterOn)
       }
-      Button("Commit", systemImage: "checkmark") { log.append("Commit") }.buttonStyle(.kitPrimary)
     }
+    .onAppear {
+      if idiom == .phone, Self.launchedWidth == nil { width = 320 }
+      if ProcessInfo.processInfo.arguments.contains("--bar-play") { play() }
+    }
+  }
+
+  /// Narrower and wider again, as by the window's edge.
+  private func play() {
+    Task {
+      let top: CGFloat = 1100
+      let low: CGFloat = 260
+      for step in 0...240 {
+        let way = abs(120 - CGFloat(step)) / 120
+        width = low + (top - low) * way
+        try? await Task.sleep(for: .milliseconds(25))
+      }
+    }
+  }
+
+  @ViewBuilder private var toolbar: some View {
+    switch bar {
+    case .git: git
+    case .query: queryBar
+    case .browser: browser
+    case .code: code
+    case .pages: pages
+    }
+  }
+
+  private var git: some View {
+    KitToolbar(
+      "History", meta: ["main", "2 commits to push", "1 to pull"], systemImage: "clock", status: fetch.status
+    ) {
+      ToolbarSlot.tools(priority: 3) {
+        Button("Fetch", systemImage: "arrow.clockwise") { fetch.start() }.kitHelp("Fetch", shortcut: "⇧⌘F")
+        Button("Pull", systemImage: "arrow.down.to.line") {}.kitToolCount(1).kitHelp("Pull", shortcut: "⇧⌘P")
+        ToolbarTool(.key) {
+          Button("Push", systemImage: "arrow.up.to.line") {}.kitToolCount(2, .attention).kitHelp("Push", shortcut: "⌘P")
+        }
+      }
+      ToolbarSlot.tools {
+        Button("Branch", systemImage: "arrow.triangle.branch") { branches.toggle() }
+          .kitPopover(isPresented: $branches) { Text("Branches").padding(20) }
+        Button("Merge", systemImage: "arrow.triangle.merge") {}
+        Button("Stash", systemImage: "archivebox") {}
+      }
+      ToolbarSlot.search(text: $query, prompt: "Message, author, hash")
+    }
+  }
+
+  private var queryBar: some View {
+    KitToolbar("Query 1", meta: ["Shop"], systemImage: "terminal", hue: .teal) {
+      ToolbarSlot.tools(priority: 2) {
+        Button("Format", systemImage: "text.alignleft") {}
+        Button("Explain", systemImage: "list.bullet.indent") {}
+      }
+      .saidInTitle("SQL")
+      ToolbarSlot.tools(priority: 3) { Button("Save…", systemImage: "bookmark") {} }
+      Button("Run", systemImage: "play.fill") {}.buttonStyle(.kitPrimary)
+    }
+  }
+
+  private var browser: some View {
+    KitToolbar("orders", meta: ["Shop"], systemImage: "tablecells", hue: .teal) {
+      ToolbarSlot(priority: 3) {
+        KitSegmented(
+          selection: $mode,
+          segments: [
+            KitSegment("Find", value: "Find", systemImage: "text.magnifyingglass"),
+            KitSegment("Aggregate", value: "Aggregate", systemImage: "sum"),
+          ])
+      } menu: {
+        KitSubmenu("Mode", value: mode, systemImage: "text.magnifyingglass") {
+          KitMenuOptions(selection: $mode, options: [("Find", "Find"), ("Aggregate", "Aggregate")])
+        }
+      }
+      .saidInTitle(mode)
+      ToolbarSlot {
+        KitSegmented(selection: $view, options: [("Table", "Table"), ("JSON", "JSON"), ("List", "List")])
+      } menu: {
+        KitSubmenu("Show As", value: view, systemImage: "tablecells") {
+          KitMenuOptions(selection: $view, options: [("Table", "Table"), ("JSON", "JSON"), ("List", "List")])
+        }
+      }
+      ToolbarSlot.tools(iconOnly: true) {
+        Button("Query Editor", systemImage: "chevron.left.forwardslash.chevron.right") { editor.toggle() }.kitToolOn(editor)
+        Button("Refresh", systemImage: "arrow.clockwise") {}
+        Button("New Row", systemImage: "plus") {}
+      }
+      Button("Review Changes", systemImage: "checklist") {}.buttonStyle(.kitPrimary)
+    }
+  }
+
+  private var code: some View {
+    KitToolbar("studio", meta: [isRunning ? "Running" : "Ready"], systemImage: "chevron.left.forwardslash.chevron.right", hue: .orange) {
+      ToolbarSlot.tools(iconOnly: true) {
+        ToolbarTool(isRunning ? .stays : .automatic) {
+          Button(isRunning ? "Stop" : "Run", systemImage: isRunning ? "stop.fill" : "play.fill") { isRunning.toggle() }
+        }
+        Button("Preview", systemImage: "rectangle.inset.bottomright.filled") {}
+      }
+      ToolbarSlot.path {
+        ToolbarTool { Button("This Mac", systemImage: "laptopcomputer") {} } menu: { Button("Build From…", systemImage: "laptopcomputer") {} }
+        ToolbarTool { Button("studio-app", systemImage: "scope") {} } menu: { Button("Scheme: studio-app", systemImage: "scope") {} }
+        ToolbarTool { Button("iPad Pro", systemImage: "ipad") {} } menu: { Button("Run On: iPad Pro", systemImage: "ipad") {} }
+      }
+      .saidInTitle("iPad Pro")
+      ToolbarSlot.field(width: 120...320) { KitSearchField(text: $query, prompt: "Address") }
+    }
+  }
+
+  private var pages: some View {
+    KitToolbar("DemoApp", meta: ["14 keys", "6 languages", "1 to review"], systemImage: "app.dashed", hue: .purple) {
+      let names = ["Overview", "Localization", "App Icon", "Screenshots", "Workflows", "Store Text"]
+      ToolbarSlot {
+        KitSegmented(selection: $page, options: names.map { ($0, $0) })
+      } menu: {
+        KitSubmenu("Page", value: page, systemImage: "square.stack") {
+          KitMenuOptions(selection: $page, options: names.map { ($0, $0) })
+        }
+      }
+      .saidInTitle(page)
+      ToolbarSlot.tools(priority: 1, iconOnly: true) {
+        Button("Reload", systemImage: "arrow.clockwise") {}
+        Button("Comments", systemImage: "text.bubble") {}.kitToolOn(true)
+      }
+      ToolbarSlot.tools {
+        ToolbarTool(.key) { Button("Translate", systemImage: "character.bubble") {} }
+      }
+    }
+  }
+
+  /// `--bar git|query|browser|code|pages` and `--bar-width <points>`, or `--bar-ladder 900,700,…` for several widths
+  /// under each other, for a capture; `--bar-play` narrows and widens it once.
+  private static let ladder = value(after: "--bar-ladder")?.split(separator: ",").compactMap { Double($0) }.map { CGFloat($0) }
+  private static var launched: Bar { value(after: "--bar").flatMap(Bar.init) ?? .git }
+  private static var launchedWidth: CGFloat? { value(after: "--bar-width").flatMap(Double.init).map { CGFloat($0) } }
+  private static func value(after name: String) -> String? {
+    let arguments = ProcessInfo.processInfo.arguments
+    return arguments.firstIndex(of: name).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
   }
 }
 

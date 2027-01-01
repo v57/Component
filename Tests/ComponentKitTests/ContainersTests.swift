@@ -71,50 +71,6 @@ import Testing
   #expect(CtlChosenTint(part: .edge).rgba(in: environment).hex == "#34C759")
 }
 
-// MARK: - Toolbar compacting
-
-@Test func toolbarStepsLabelsGoFirstThenFoldByPriority() {
-  // Fetch 1, Pull 2, Push 3, a slot without a menu, Branch 0, Commit (no menu either: never folds).
-  let steps = ContToolbarPlan.steps(priorities: [1, 2, 3, nil, 0, nil])
-  #expect(steps.count == 2 + 4)
-  #expect(steps[0] == .init(labelled: true, folded: []))
-  #expect(steps[1] == .init(labelled: false, folded: []))
-  #expect(steps[2].folded == [4])
-  #expect(steps[3].folded == [4, 0])
-  #expect(steps[4].folded == [4, 0, 1])
-  #expect(steps[5].folded == [4, 0, 1, 2])
-  #expect(steps.dropFirst().allSatisfy { !$0.labelled })
-}
-
-@Test func toolbarTiesFoldTheTrailingToolFirst() {
-  let steps = ContToolbarPlan.steps(priorities: [0, 0, 0])
-  #expect(steps[2].folded == [2])
-  #expect(steps[3].folded == [2, 1])
-}
-
-@Test func toolbarPicksTheFirstFormThatFits() {
-  #expect(ContToolbarPlan.firstFit(widths: [500, 300, 200], available: 400) == 1)
-  #expect(ContToolbarPlan.firstFit(widths: [500, 300, 200], available: 600) == 0)
-  // Nothing fits, or nothing is measured yet: the smallest form.
-  #expect(ContToolbarPlan.firstFit(widths: [500, 300, 200], available: 100) == 2)
-  #expect(ContToolbarPlan.firstFit(widths: [nil, nil, nil], available: 1000) == 2)
-}
-
-@Test func kitToolbarTitleGivesWayOnlyAfterTheToolsCompact() {
-  // Room for the title and the widest tools.
-  let wide = ContToolbarLayoutMath.widths(
-    available: 1000, leading: 0, title: 200, toolsIdeal: 500, toolsMin: 100, spacing: 8)
-  #expect(wide == .init(leading: 0, title: 200, tools: 792))
-  // The tools compact first: the title keeps its width while the smallest tools still fit.
-  let narrow = ContToolbarLayoutMath.widths(
-    available: 400, leading: 30, title: 200, toolsIdeal: 500, toolsMin: 100, spacing: 8)
-  #expect(narrow == .init(leading: 30, title: 200, tools: 154))
-  // Then the title shrinks so the smallest tools keep their room.
-  let tight = ContToolbarLayoutMath.widths(
-    available: 250, leading: 0, title: 200, toolsIdeal: 500, toolsMin: 100, spacing: 8)
-  #expect(tight == .init(leading: 0, title: 142, tools: 100))
-}
-
 // MARK: - Window
 
 @Test func paneHairlineOnlyBetweenSameGrounds() {

@@ -39,6 +39,18 @@ enum ContMetrics {
   static func toolGroupRadius(_ idiom: KitIdiom) -> CGFloat { idiom.isTouch ? 16 : KitMetrics.radiusCard }
   static func toolHeight(_ idiom: KitIdiom) -> CGFloat { idiom.size(26, touch: 36) }
   static func toolIconWidth(_ idiom: KitIdiom) -> CGFloat { idiom.size(28, touch: 40) }
+  /// A tool's word keeps this from the tool's ends; the card, this from its first and last tool.
+  static func toolPadding(_ idiom: KitIdiom) -> CGFloat { idiom.size(8, touch: 10) }
+  static func toolGroupPadding(_ idiom: KitIdiom) -> CGFloat { idiom.size(3, touch: 4) }
+  static let toolSpacing: CGFloat = 2
+  /// Between a toolbar's cards; at least this after its title; how much more room than it needs a form takes to come
+  /// back.
+  static func toolbarSpacing(_ idiom: KitIdiom) -> CGFloat { idiom.size(8, touch: 10) }
+  static let toolbarAir: CGFloat = 16
+  static let toolbarSlack: CGFloat = 12
+  /// The icon of a toolbar's title, and what a title takes at most while anything else has to give way.
+  static func titleTile(_ idiom: KitIdiom) -> CGFloat { RichHeaderSize.title.tile(idiom) }
+  static let titleMost: CGFloat = 360
   static func toolRadius(_ idiom: KitIdiom) -> CGFloat { idiom.size(9, touch: 12) }
   /// The kit's toolbar: 52 on the Mac (the title bar's height), 60 on iPad, 56 on iPhone.
   static func toolbarHeight(_ idiom: KitIdiom) -> CGFloat { idiom.size(52, pad: 60, phone: 56) }
@@ -503,18 +515,30 @@ private struct ContToolButton: View {
   @Environment(\.kitIdiom) private var idiom
   @Environment(\.isEnabled) private var isEnabled
   @Environment(\.contToolIsOn) private var isOn
+  @Environment(\.contToolCount) private var count
+  @Environment(\.kitToolbarIconOnly) private var toolbarIconOnly
 
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: ContMetrics.toolRadius(idiom), style: .continuous)
     let height = ContMetrics.toolHeight(idiom)
-    configuration.label
+    let hidesTitle = iconOnly || toolbarIconOnly
+    HStack(spacing: 0) {
+      configuration.label
+      if let count {
+        Count(count.value, count.meaning)
+          .padding(.leading, hidesTitle ? 2 : 5)
+          .padding(.trailing, hidesTitle ? (iconOnly ? 2 : 2 - ContMetrics.toolPadding(idiom)) : 0)
+          .transition(.opacity)
+      }
+    }
       .contBarWords()
       .lineLimit(1)
       .foregroundStyle(
         configuration.role == .destructive ? AnyShapeStyle(Hue.red.text)
           : isEnabled ? AnyShapeStyle(.kitLabel) : AnyShapeStyle(.kitTertiary))
-      .padding(.horizontal, iconOnly ? 0 : (idiom.size(8, touch: 10)))
-      .frame(minWidth: iconOnly ? ContMetrics.toolIconWidth(idiom) : height, minHeight: height)
+      .padding(.horizontal, iconOnly ? (count == nil ? 0 : 5) : ContMetrics.toolPadding(idiom))
+      .padding(.horizontal, toolbarIconOnly && !iconOnly && count != nil ? 5 : 0)
+      .frame(minWidth: hidesTitle ? ContMetrics.toolIconWidth(idiom) : height, minHeight: height)
       .background {
         if isOn { shape.fill(.kitFill) }
       }
@@ -532,12 +556,23 @@ extension EnvironmentValues {
   /// The views are in a toolbar (the kit's, or an item of the system's): a segmented control takes the tools' look.
   /// What opens from there (a popover, a menu, a sheet) isn't.
   @Entry var contInToolbar: Bool = false
+  /// The tool's count (`kitToolCount`).
+  @Entry var contToolCount: ContToolCount? = nil
+  /// The form a kit bar has room for: a `KitTitle`'s, and a segmented control's with what it remembers.
+  @Entry var contTitle: ContTitleForm? = nil
+  @Entry var contSwitcherForm: ContToolbarPlan.Form = .whole
+  @Entry var contSwitcherMemory: ContSwitcherMemory? = nil
+  /// The toolbar's search, which its field tells when it has the keyboard.
+  @Entry var contBarSearch: ContBarSearch? = nil
+  @Entry var contBarStage: ContBarStage = .live
 }
 
 extension View {
   /// What a toolbar's tool opens, with the environment the tool has: no longer in the toolbar, nor compacted with it.
   func contOutOfToolbar() -> some View {
     environment(\.contInToolbar, false).environment(\.kitToolbarIconOnly, false)
+      .environment(\.contTitle, nil).environment(\.contSwitcherForm, .whole).environment(\.contBarSearch, nil)
+      .environment(\.contToolCount, nil)
   }
 }
 

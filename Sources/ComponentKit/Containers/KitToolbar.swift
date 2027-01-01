@@ -5,47 +5,11 @@ import SwiftUI
 #endif
 
 // The kit's own toolbar: drawn by the kit in the window's title bar area instead of the system toolbar, so it keeps the
-// kit's look and compacts by the kit's rule (labelled → icon-only → folded by priority into "…") rather than the
-// system's overflow chevron, which hides every item at once. The system toolbar stays only for the title bar's height
+// kit's look and compacts by the kit's rule (ToolbarPlan.swift, drawn by ToolbarRow.swift) rather than the system's
+// overflow chevron, which hides every item at once. The system toolbar stays only for the title bar's height
 // (the traffic lights sit centered on the bar), with nothing of its own showing.
 
-// MARK: - Slots
-
-/// One item of a `KitToolbar`: any view (a `ToolGroup`, a `KitSegmented`, a primary button), its priority (lower folds
-/// first) and its form inside the trailing "…" menu once it folds. A slot without a menu never folds. The "…" is the
-/// kit's menu, so a slot's menu is kit menu rows: `Button`, `Toggle`, `Divider`, `KitMenuOptions` where a picker was,
-/// `KitSubmenu`, `KitMenuSection`.
-///
-/// ```swift
-/// ToolbarSlot(priority: 1) {
-///   KitSegmented(selection: $mode, segments: modes)
-/// } menu: {
-///   KitSubmenu("Mode", systemImage: "rectangle.split.2x1") { KitMenuOptions(selection: $mode, segments: modes) }
-/// }
-/// ```
-public struct ToolbarSlot {
-  var priority: Int?
-  var content: () -> AnyView
-  var menu: (() -> AnyView)?
-  /// Its tools are found one by one on the next page (a `ToolGroup`); anything else moves whole.
-  var isGroup: Bool
-
-  /// A slot that never folds (the primary action, a search field that must stay).
-  public init<Content: View>(@ViewBuilder _ content: @escaping () -> Content) {
-    self.content = { AnyView(content()) }
-    isGroup = Content.self is any ContToolGroupView.Type
-  }
-
-  /// A slot that folds into the "…" menu as `menu` when the toolbar runs out of room, lowest priority first.
-  public init<Content: View, Menu: View>(
-    priority: Int = 0, @ViewBuilder _ content: @escaping () -> Content, @ViewBuilder menu: @escaping () -> Menu
-  ) {
-    self.priority = priority
-    self.content = { AnyView(content()) }
-    isGroup = Content.self is any ContToolGroupView.Type
-    self.menu = { AnyView(menu()) }
-  }
-}
+// MARK: - Slots (ToolbarSlots.swift)
 
 /// Builds a `KitToolbar`'s tools: `ToolbarSlot`s, and plain views as slots that never fold.
 @resultBuilder
@@ -71,8 +35,11 @@ extension EnvironmentValues {
 // MARK: - The bar
 
 /// The kit's toolbar: what leads (the Show Sidebar button while the sidebar is hidden, Back on iPhone), the title, and
-/// the tools at the trailing edge. As room runs out the tools go icon-only all at once, then fold into the trailing
-/// "…" menu by priority, lowest first; slots without a menu never fold, and the title truncates last. 52pt on the Mac,
+/// the tools at the trailing edge. As room runs out, fields get narrower and search becomes a button; then the tools
+/// lose their words, group by group, and the views become icons or one button; then the title's status keeps its first
+/// part; then tools leave for the trailing "…" menu one at a time, the lowest priority first; the title's name is cut
+/// last. Slots without a menu never leave. A wider form comes back 12 points after its limit, and nothing moves under
+/// the pointer: a change the bar's own tools made waits until it has left. 52pt on the Mac,
 /// 60 on iPad, 56 on iPhone. `.kitToolbar(…)` puts it at the top of a view, in the window's title bar.
 ///
 /// ```swift
@@ -136,7 +103,7 @@ public struct KitToolbar<Title: View>: View {
 
   public var body: some View {
     let height = barHeight
-    ContToolbarLayout(spacing: idiom.size(8, touch: 10)) {
+    ContToolbarRow(slots: slots) {
       HStack(spacing: idiom.size(8, touch: 10)) {
         #if os(iOS) || os(Android)
           if isPresented, !backHidden {
@@ -160,10 +127,8 @@ public struct KitToolbar<Title: View>: View {
         }
         navigation
       }
+    } title: {
       title
-        .lineLimit(1)
-        .modifier(ContGroundGlow())
-      ContToolbarTools(slots: slots)
     }
     .padding(EdgeInsets(top: 0, leading: leadingInset, bottom: 0, trailing: trailingInset))
     .frame(height: height)
@@ -530,7 +495,7 @@ private struct ContTopBarFade: View {
 }
 
 /// A soft glow of the window's ground around the title, so it stays readable over content passing under the bar.
-private struct ContGroundGlow: ViewModifier {
+struct ContGroundGlow: ViewModifier {
   @Environment(\.colorScheme) private var scheme
   @Environment(\.kitMoreContrast) private var moreContrast
 
@@ -876,138 +841,8 @@ extension EnvironmentValues {
   @Entry var contMeasuringCopy = false
 }
 
-// MARK: - Layout
-
-/// The bar's three parts: what leads at its ideal width, the title, and the tools at the trailing edge. The tools
-/// get the room the title leaves, down to their smallest form (everything folded); only then does the title give way.
-struct ContToolbarLayout: Layout {
-  var spacing: CGFloat
-
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    let frames = frames(width: proposal.width, subviews: subviews)
-    return CGSize(width: proposal.width ?? frames.reduce(0) { max($0, $1.maxX) }, height: frames.map(\.height).max() ?? 0)
-  }
-
-  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-    for (subview, frame) in zip(subviews, frames(width: bounds.width, subviews: subviews)) {
-      subview.place(
-        at: CGPoint(x: bounds.minX + frame.minX, y: bounds.midY), anchor: .leading,
-        proposal: ProposedViewSize(width: frame.width, height: bounds.height))
-    }
-  }
-
-  private func frames(width: CGFloat?, subviews: Subviews) -> [CGRect] {
-    guard subviews.count == 3 else { return subviews.map { _ in .zero } }
-    let leading = subviews[0].sizeThatFits(.unspecified)
-    let title = subviews[1].sizeThatFits(.unspecified)
-    let toolsIdeal = subviews[2].sizeThatFits(.unspecified)
-    let toolsMin = subviews[2].sizeThatFits(ProposedViewSize(width: 0, height: nil))
-    let widths = ContToolbarLayoutMath.widths(
-      available: width, leading: leading.width, title: title.width, toolsIdeal: toolsIdeal.width,
-      toolsMin: toolsMin.width, spacing: spacing)
-    let tools = subviews[2].sizeThatFits(ProposedViewSize(width: widths.tools, height: nil))
-    let total = width ?? (widths.leading + widths.title + tools.width + spacing * 2)
-    let titleX = widths.leading > 0 ? widths.leading + spacing : 0
-    return [
-      CGRect(x: 0, y: 0, width: widths.leading, height: leading.height),
-      CGRect(x: titleX, y: 0, width: widths.title, height: title.height),
-      CGRect(x: total - tools.width, y: 0, width: tools.width, height: tools.height),
-    ]
-  }
-}
-
-/// The bar's widths, apart from views.
-enum ContToolbarLayoutMath {
-  struct Widths: Equatable {
-    var leading: CGFloat
-    var title: CGFloat
-    var tools: CGFloat
-  }
-
-  /// The title keeps its ideal width while the tools can still compact into what's left; past that it shrinks so the
-  /// tools keep their smallest form. With no limit everything takes its ideal width.
-  static func widths(
-    available: CGFloat?, leading: CGFloat, title: CGFloat, toolsIdeal: CGFloat, toolsMin: CGFloat, spacing: CGFloat
-  ) -> Widths {
-    let leadingSpace = leading > 0 ? leading + spacing : 0
-    guard let available else { return Widths(leading: leading, title: title, tools: toolsIdeal) }
-    let room = max(0, available - leadingSpace - spacing)
-    let titleWidth = min(title, max(0, room - toolsMin))
-    return Widths(leading: leading, title: titleWidth, tools: max(0, room - titleWidth))
-  }
-}
-
-// MARK: - Tools
-
-/// The tools in the first form that fits: all labelled, all icon-only, then icon-only with the slots folded one by
-/// one, lowest priority first, into the trailing "…" menu. Every form is measured hidden (with a stand-in for the
-/// menu) and only the chosen one is drawn, so the real menu is built once (`ViewThatFits` builds every form's menu on
-/// each pass, which never settles on iOS). The view's minimum is the smallest form, its ideal the widest.
-private struct ContToolbarTools: View {
-  let slots: [ToolbarSlot]
-  @State private var widths: [Int: CGFloat] = [:]
-  @State private var available: CGFloat = 0
-
-  var body: some View {
-    let steps = ContToolbarPlan.steps(priorities: slots.map(\.priority))
-    let chosen = ContToolbarPlan.firstFit(widths: steps.indices.map { widths[$0] }, available: available)
-    ContToolbarStep(slots: slots, step: steps[chosen], measuring: false)
-      .frame(
-        minWidth: widths[steps.count - 1], idealWidth: widths[0], maxWidth: .infinity, alignment: .trailing)
-      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { available = $0 }
-      .background(alignment: .trailing) {
-        ZStack {
-          ForEach(steps.indices, id: \.self) { index in
-            ContToolbarStep(slots: slots, step: steps[index], measuring: true)
-              .fixedSize()
-              .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { widths[index] = $0 }
-          }
-        }
-        .hidden()
-        .accessibilityHidden(true)
-        .allowsHitTesting(false)
-        // A tool's popover, sheet or menu presents from the visible tools only, not from every hidden copy.
-        .environment(\.contMeasuringCopy, true)
-        .environment(\.contPage, nil)
-      }
-  }
-}
-
-/// One form of the tools: the slots that are out, then "…" with the folded ones' menus (a stand-in of the same size
-/// while measuring).
-private struct ContToolbarStep: View {
-  let slots: [ToolbarSlot]
-  let step: ContToolbarPlan.Step
-  let measuring: Bool
-
-  var body: some View {
-    HStack(spacing: KitMetrics.gutter) {
-      ForEach(slots.indices.filter { !step.folded.contains($0) }, id: \.self) { index in
-        if slots[index].isGroup || measuring {
-          slots[index].content()
-        } else {
-          ContToolbarSlotPart(slot: slots[index])
-        }
-      }
-      if !step.folded.isEmpty {
-        if measuring {
-          ToolGroup(iconOnly: true) { Button("More", systemImage: "ellipsis") {} }
-        } else {
-          ToolbarOverflow {
-            ForEach(step.folded.sorted(), id: \.self) { index in
-              slots[index].menu?()
-            }
-          }
-        }
-      }
-    }
-    .environment(\.kitToolbarIconOnly, !step.labelled)
-    .fixedSize()
-  }
-}
-
 /// A slot that is no tool group (a segmented control, a search field, the primary button), whole in a page change.
-private struct ContToolbarSlotPart: View {
+struct ContToolbarSlotPart: View {
   let slot: ToolbarSlot
   var body: some View {
     slot.content().contPagePart(.tool, name: { [slot] in .label(ContToolNames.names(in: slot.content()).joined(separator: "|")) }) { EmptyView() }

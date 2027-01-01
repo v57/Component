@@ -893,9 +893,21 @@ private struct KitMenuItem: View {
   let configuration: PrimitiveButtonStyleConfiguration
   @Environment(\.kitMenuModel) private var model
   @Environment(\.kitMenuKeepsOpen) private var keepsOpen
+  /// A toolbar's tool in its "…" menu: on, it is checked; its count follows its name.
+  @Environment(\.contToolIsOn) private var isOn
+  @Environment(\.contToolCount) private var count
 
   var body: some View {
-    KitMenuRow(role: configuration.role, trigger: { perform() }) { configuration.label }
+    KitMenuRow(checked: isOn ? true : nil, role: configuration.role, trigger: { perform() }) {
+      if let count {
+        HStack(spacing: 6) {
+          configuration.label
+          Count(count.value, count.meaning)
+        }
+      } else {
+        configuration.label
+      }
+    }
   }
 
   private func perform() {
