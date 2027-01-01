@@ -47,6 +47,30 @@ import Testing
   #expect(!state.isDragging("hosts", at: 0))
 }
 
+// MARK: - A segmented control in a toolbar
+
+@Test func toolbarPickerHasTheToolsMeasures() {
+  for idiom in [KitIdiom.mac, .pad, .phone] {
+    let metrics = CtlSegmentMetrics(style: .automatic, idiom: idiom, inToolbar: true)
+    #expect(metrics.height == ContMetrics.toolHeight(idiom))
+    #expect(metrics.radius == ContMetrics.toolRadius(idiom))
+    #expect(metrics.trackRadius == ContMetrics.toolGroupRadius(idiom))
+    #expect(metrics.height + metrics.trackPadding * 2 == ContMetrics.toolGroupHeight(idiom))
+  }
+  // Apple TV's toolbar keeps the track, and so does everything that isn't in a toolbar.
+  #expect(!CtlSegmentMetrics(style: .automatic, idiom: .tv, inToolbar: true).inToolbar)
+  #expect(!CtlSegmentMetrics(style: .automatic, idiom: .mac).inToolbar)
+}
+
+@Test func toolbarPickerNeverShowsARedAccentAsChosen() {
+  var environment = EnvironmentValues()
+  environment.kitAccent = .kitHubRed
+  let edge = CtlChosenTint(part: .edge).rgba(in: environment)
+  #expect(edge.hex == Hue.blue.fill.rgba(in: environment).hex)
+  environment.kitAccent = Color(hex: "#34C759")!
+  #expect(CtlChosenTint(part: .edge).rgba(in: environment).hex == "#34C759")
+}
+
 // MARK: - Toolbar compacting
 
 @Test func toolbarStepsLabelsGoFirstThenFoldByPriority() {

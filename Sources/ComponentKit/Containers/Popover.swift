@@ -59,7 +59,7 @@ struct KitPopoverPresenter<Popover: View>: ViewModifier {
       content
     } else if host == nil {
       // Outside `componentKit()`: the system's popover.
-      content.popover(isPresented: $isPresented, arrowEdge: edge == .bottom ? .bottom : .top) { popover() }
+      content.popover(isPresented: $isPresented, arrowEdge: edge == .bottom ? .bottom : .top) { popover().contOutOfToolbar() }
     } else {
       let anchor = anchor
       let style: KitOverlayStyle = idiom == .phone && takesFocus ? .sheet : .popover(anchor: anchor, edge: edge)

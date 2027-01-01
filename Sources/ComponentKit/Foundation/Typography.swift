@@ -100,14 +100,22 @@ extension View {
   public func kitFont(_ style: KitFont) -> some View {
     modifier(KitFontModifier(style: style))
   }
+
+  /// The words of a toolbar's tools and views: 13 on the Mac, 15 on iPad and iPhone, regular.
+  func contBarWords() -> some View {
+    modifier(KitFontModifier(style: .body, inBar: true)).fontWeight(.regular)
+  }
 }
 
 struct KitFontModifier: ViewModifier {
   let style: KitFont
-  @Environment(\.kitIdiom) private var idiom
+  /// In a toolbar: iPhone's words are as big as iPad's (15), so more of them fit its bar.
+  var inBar = false
+  @Environment(\.kitIdiom) private var ownIdiom
   @Environment(\.dynamicTypeSize) private var typeSize
 
   func body(content: Content) -> some View {
+    let idiom = inBar && ownIdiom == .phone ? .pad : ownIdiom
     let font = style.font(scale: scale, idiom: idiom)
     if let color = style.defaultStyle {
       content.font(font).tracking(style.tracking * idiom.scale).foregroundStyle(color)
@@ -118,7 +126,7 @@ struct KitFontModifier: ViewModifier {
 
   /// Dynamic Type on touch idioms; the Mac keeps its sizes.
   private var scale: CGFloat {
-    guard idiom.isTouch else { return 1 }
+    guard ownIdiom.isTouch else { return 1 }
     switch typeSize {
     case .xSmall: return 0.82
     case .small: return 0.88

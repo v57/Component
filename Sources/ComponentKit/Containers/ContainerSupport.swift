@@ -508,8 +508,7 @@ private struct ContToolButton: View {
     let shape = RoundedRectangle(cornerRadius: ContMetrics.toolRadius(idiom), style: .continuous)
     let height = ContMetrics.toolHeight(idiom)
     configuration.label
-      .kitFont(.body)
-      .fontWeight(.medium)
+      .contBarWords()
       .lineLimit(1)
       .foregroundStyle(
         configuration.role == .destructive ? AnyShapeStyle(Hue.red.text)
@@ -530,6 +529,16 @@ extension EnvironmentValues {
   @Entry var contToolIsOn: Bool = false
   /// The views are a `ToolGroup`'s tools.
   @Entry var contInToolGroup: Bool = false
+  /// The views are in a toolbar (the kit's, or an item of the system's): a segmented control takes the tools' look.
+  /// What opens from there (a popover, a menu, a sheet) isn't.
+  @Entry var contInToolbar: Bool = false
+}
+
+extension View {
+  /// What a toolbar's tool opens, with the environment the tool has: no longer in the toolbar, nor compacted with it.
+  func contOutOfToolbar() -> some View {
+    environment(\.contInToolbar, false).environment(\.kitToolbarIconOnly, false)
+  }
 }
 
 // MARK: - Filled field

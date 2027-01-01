@@ -752,6 +752,7 @@ struct KitOverlayPresenter<Overlay: View>: ViewModifier {
         content()
           .environment(\.kitDismiss, dismissAction)
           .environment(\.kitPresentation, .systemSheet)
+          .contOutOfToolbar()
       }
     } else {
       let _ = isPresented ? overlay.update(make) : ()
@@ -796,6 +797,7 @@ struct KitOverlayPresenter<Overlay: View>: ViewModifier {
           to: content()
             .environment(\.kitDismiss, dismiss)
             .environment(\.kitPresentation, .overlay)
+            .contOutOfToolbar()
         )
         .environment(\.contOverlayWords, words)
         .environment(\.self, environment))
@@ -823,6 +825,7 @@ struct KitOverlayItemPresenter<Item: Identifiable, Overlay: View>: ViewModifier 
         content(item)
           .environment(\.kitDismiss, KitDismissAction { binding.wrappedValue = nil })
           .environment(\.kitPresentation, .systemSheet)
+          .contOutOfToolbar()
       }
     } else {
       let binding = $item

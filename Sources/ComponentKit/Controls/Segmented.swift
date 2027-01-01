@@ -111,7 +111,8 @@ extension View {
 }
 
 /// The kit's segmented control: segments on a field track, the selected one a raised card that glides to the new
-/// pick. Counts are plain numbers. Keyboard: Tab focuses a segment (the track takes the field ring and the focused
+/// pick. Counts are plain numbers. In a toolbar it stands on the tools' own card, as big as they are, and the accent
+/// tints the chosen one (blue where the accent is a red, which means failure). Keyboard: Tab focuses a segment (the track takes the field ring and the focused
 /// segment rises half-way), ← → move, Space picks. VoiceOver reads each segment as a button, the picked one selected.
 ///
 /// ```swift
@@ -123,6 +124,7 @@ public struct KitSegmented<Value: Hashable>: View {
   var segments: [KitSegment<Value>]
   @Environment(\.kitSegmentedStyle) private var style
   @Environment(\.kitIdiom) private var idiom
+  @Environment(\.contInToolbar) private var inToolbar
   @FocusState private var focus: Value?
   @State private var carried = ContCarried<Value>()
   @Namespace private var namespace
@@ -145,7 +147,7 @@ public struct KitSegmented<Value: Hashable>: View {
   }
 
   public var body: some View {
-    let metrics = CtlSegmentMetrics(style: style, idiom: idiom)
+    let metrics = CtlSegmentMetrics(style: style, idiom: idiom, inToolbar: inToolbar)
     let shown = carried.value ?? selection
     HStack(spacing: 0) {
       ForEach(segments) { segment in
@@ -169,7 +171,7 @@ public struct KitSegmented<Value: Hashable>: View {
     }
     .padding(metrics.trackPadding)
     .background { track(metrics) }
-    .ctlFieldRing(focus != nil, cornerRadius: metrics.trackRadius)
+    .ctlFieldRing(focus != nil && !metrics.inToolbar, cornerRadius: metrics.trackRadius)
     .fixedSize(horizontal: style != .wide, vertical: true)
     .focusEffectDisabled()
     .onKeyPress(.leftArrow) { moveFocus(-1) }
@@ -178,8 +180,12 @@ public struct KitSegmented<Value: Hashable>: View {
     .accessibilityElement(children: .contain)
   }
 
-  private func track(_ metrics: CtlSegmentMetrics) -> some View {
-    CtlTrack(cornerRadius: metrics.trackRadius)
+  @ViewBuilder private func track(_ metrics: CtlSegmentMetrics) -> some View {
+    if metrics.inToolbar {
+      SurfaceShape(surface: .card, cornerRadius: metrics.trackRadius)
+    } else {
+      CtlTrack(cornerRadius: metrics.trackRadius)
+    }
   }
 
   /// Moves keyboard focus to the next enabled segment in `direction`, wrapping at the ends.
@@ -232,9 +238,21 @@ struct CtlSegmentMetrics {
   var radius: CGFloat
   var font: KitFont
   var style: KitSegmentedStyle
+  /// On a toolbar's card, with the tools' measures.
+  var inToolbar: Bool
 
-  init(style: KitSegmentedStyle, idiom: KitIdiom) {
+  init(style: KitSegmentedStyle, idiom: KitIdiom, inToolbar: Bool = false) {
     self.style = style
+    self.inToolbar = inToolbar && idiom != .tv
+    if self.inToolbar {
+      trackPadding = idiom.size(3, touch: 4)
+      trackRadius = ContMetrics.toolGroupRadius(idiom)
+      height = ContMetrics.toolHeight(idiom)
+      horizontalPadding = idiom.size(11, touch: 14)
+      radius = ContMetrics.toolRadius(idiom)
+      font = .body
+      return
+    }
     switch (style, idiom) {
     case (_, .mac):
       (trackPadding, trackRadius, height, horizontalPadding, radius, font) = (2, 9, 26, 11, 7, .callout)
@@ -271,17 +289,29 @@ struct CtlSegmentLabel<Value: Hashable>: View {
   @Environment(\.ctlIsPressed) private var isPressed
   @Environment(\.isEnabled) private var isEnabled
   @Environment(\.kitToolbarIconOnly) private var toolbarIconOnly
+  @Environment(\.kitIdiom) private var idiom
+  @Environment(\.kitMoreContrast) private var moreContrast
 
   var body: some View {
     let isLit = isEnabled && (isFocused || isPressed)
     // In a compacted toolbar a segment with an icon shows the icon alone (the title stays for accessibility).
     let iconOnly = toolbarIconOnly && segment.systemImage != nil
+    let bareIcon = metrics.inToolbar && iconOnly && segment.count == nil
     HStack(spacing: 5) {
       if let systemImage = segment.systemImage {
-        Image(systemName: systemImage).imageScale(.small)
+        if metrics.inToolbar {
+          Image(systemName: systemImage).kitFont(.body).fontWeight(.medium)
+        } else {
+          Image(systemName: systemImage).imageScale(.small)
+        }
       }
       if !iconOnly {
-        CtlStableWeightText(segment.label, bold: isSelected)
+        if metrics.inToolbar {
+          // As the tools' words; the plate alone says which one is chosen, so choosing moves nothing.
+          Text(segment.label)
+        } else {
+          CtlStableWeightText(segment.label, bold: isSelected)
+        }
       }
       if let count = segment.count {
         Text(count, format: .number)
@@ -290,10 +320,11 @@ struct CtlSegmentLabel<Value: Hashable>: View {
           .opacity(0.8)
       }
     }
-    .kitFont(metrics.font)
+    .modifier(CtlSegmentWords(metrics: metrics))
     .lineLimit(1)
     .foregroundStyle(foreground(isLit: isLit))
-    .padding(.horizontal, metrics.horizontalPadding)
+    .padding(.horizontal, bareIcon ? 0 : metrics.horizontalPadding)
+    .frame(minWidth: bareIcon ? ContMetrics.toolIconWidth(idiom) : nil)
     .frame(maxWidth: metrics.style == .wide ? .infinity : nil)
     .frame(height: metrics.height)
     .background {
@@ -301,8 +332,18 @@ struct CtlSegmentLabel<Value: Hashable>: View {
       if isSelected {
         selectedCard
           .matchedGeometryEffect(id: "selection", in: namespace)
+      } else if metrics.inToolbar {
+        if isPressed && isEnabled { shape.fill(.kitFill) }
       } else if isLit {
         shape.fill(KitColor.ctlGhost)
+      }
+    }
+    .overlay {
+      // The track's ring would be the whole card's; here the view with the keyboard has it.
+      if metrics.inToolbar && isFocused && isEnabled {
+        RoundedRectangle(cornerRadius: metrics.radius + 1, style: .continuous)
+          .strokeBorder(Hue.accent.fill, lineWidth: 2)
+          .padding(-1)
       }
     }
     #if os(tvOS)
@@ -327,13 +368,51 @@ struct CtlSegmentLabel<Value: Hashable>: View {
     .onChange(of: isPressed) { _, isPressed in press(isPressed) }
   }
 
-  private var selectedCard: some View {
-    CtlRaisedCard(cornerRadius: metrics.radius, flat: isPressed)
+  @ViewBuilder private var selectedCard: some View {
+    if metrics.inToolbar {
+      let shape = RoundedRectangle(cornerRadius: metrics.radius, style: .continuous)
+      shape.fill(isEnabled ? AnyShapeStyle(CtlChosenTint(part: .plate)) : AnyShapeStyle(.kitFill))
+        .overlay { if moreContrast { shape.strokeBorder(CtlChosenTint(part: .edge), lineWidth: 1.5) } }
+    } else {
+      CtlRaisedCard(cornerRadius: metrics.radius, flat: isPressed)
+    }
   }
 
-  private func foreground(isLit: Bool) -> KitColor {
-    if !isEnabled { return .tertiary }
-    return isSelected || isLit ? .label : .secondary
+  private func foreground(isLit: Bool) -> AnyShapeStyle {
+    if !isEnabled { return AnyShapeStyle(KitColor.tertiary) }
+    if metrics.inToolbar {
+      return isSelected ? AnyShapeStyle(CtlChosenTint(part: .words)) : AnyShapeStyle(KitColor.label)
+    }
+    return AnyShapeStyle(isSelected || isLit ? KitColor.label : .secondary)
+  }
+}
+
+/// A segment's type: its own track's, or the words of the tools beside it in a toolbar.
+private struct CtlSegmentWords: ViewModifier {
+  let metrics: CtlSegmentMetrics
+
+  func body(content: Content) -> some View {
+    if metrics.inToolbar { content.contBarWords() } else { content.kitFont(metrics.font) }
+  }
+}
+
+/// The accent on what is chosen in a toolbar: its plate, its words, its edge under Increase Contrast. Blue where the
+/// accent is a red, as the selection in a sidebar (`ContSelectionTint`).
+struct CtlChosenTint: ShapeStyle {
+  enum Part { case plate, words, edge }
+  let part: Part
+
+  func resolve(in environment: EnvironmentValues) -> Color { rgba(in: environment).color }
+
+  func rgba(in environment: EnvironmentValues) -> RGBA {
+    let own = Hue.accent.fill.rgba(in: environment)
+    let accent = own.isReddish ? Hue.blue.fill.rgba(in: environment) : own
+    let dark = environment.colorScheme == .dark
+    return switch part {
+    case .plate: accent.opacity(dark ? 0.3 : 0.18)
+    case .words: dark ? accent.mixed(with: .white(1), 0.38) : accent.mixed(with: .black(1), 0.72)
+    case .edge: accent
+    }
   }
 }
 

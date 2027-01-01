@@ -125,7 +125,9 @@ public struct KitToolbarItem<Content: View>: ToolbarContent {
   public var body: some ToolbarContent {
     // A page on its way out takes its items with it at once: the bar has the new page's.
     if page?.isLeaving != true {
-      ToolbarItem(placement: placement) { ContToolbarItemWidth(content: content()) }.kitToolbarItem()
+      ToolbarItem(placement: placement) {
+        ContToolbarItemWidth(content: content()).environment(\.contInToolbar, true)
+      }.kitToolbarItem()
     }
   }
 }
@@ -451,10 +453,10 @@ struct ContToolLabelStyle: LabelStyle {
 
   func makeBody(configuration: Configuration) -> some View {
     if iconOnly {
-      configuration.iconAlone
+      configuration.iconAlone.kitFont(.body).fontWeight(.medium)
     } else {
       HStack(spacing: 6) {
-        configuration.icon
+        configuration.icon.kitFont(.body).fontWeight(.medium)
         configuration.title
       }
     }

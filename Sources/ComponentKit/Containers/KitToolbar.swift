@@ -173,6 +173,7 @@ public struct KitToolbar<Title: View>: View {
       .background { ContWindowLeadingProbe(minX: $windowMinX, limit: leadingRoom).accessibilityHidden(true) }
     #endif
     .environment(\.contBarGround, KitColor.window)
+    .environment(\.contInToolbar, true)
     .animation(.kit, value: showSidebar != nil)
   }
 
