@@ -1,5 +1,9 @@
 import SwiftUI
 
+#if canImport(AppKit)
+  import AppKit
+#endif
+
 // What a `KitToolbar`'s tools are made of: slots, and the tools of a slot that leave one by one.
 
 /// One item of a `KitToolbar`, which knows how it gets smaller as the bar does.
@@ -246,7 +250,8 @@ struct ContSearchSlot {
 final class ContBarSearch {
   private(set) var isOpen = false
   @ObservationIgnored private var wantsFocus = false
-  @ObservationIgnored private var appeared: ContinuousClock.Instant?
+  /// When the field came on screen, or its window became active.
+  @ObservationIgnored private var arrived: ContinuousClock.Instant?
 
   /// Opens the field with the keyboard in it.
   func open() {
@@ -265,14 +270,25 @@ final class ContBarSearch {
     return wantsFocus
   }
 
-  /// The field is on screen. A Mac window gives the keyboard to the first field it finds as it opens; nobody asked for
-  /// the search then.
-  func fieldAppeared() { appeared = appeared ?? .now }
+  /// The field is on screen, or its window became active.
+  func fieldArrived() { arrived = .now }
 
-  /// The field has the keyboard, or lost it. `false`: it should give it back.
-  func focusChanged(_ isFocused: Bool) -> Bool {
-    if isFocused, !isOpen, let appeared, appeared.duration(to: .now) < .milliseconds(500) { return false }
+  /// The field has the keyboard, or lost it. `false`: it should give it back. A Mac window gives the keyboard to the
+  /// first field it finds as it opens; nobody asked for the search then.
+  func focusChanged(_ isFocused: Bool, isWindowActive: Bool) -> Bool {
+    #if canImport(AppKit)
+      let isNew = !isWindowActive || arrived.map { $0.duration(to: .now) < .milliseconds(500) } ?? true
+      if isFocused, !isOpen, isNew, !Self.isUsersEvent { return false }
+    #endif
     isOpen = isFocused
     return true
   }
+
+  #if canImport(AppKit)
+    /// A click or a key is being handled.
+    private static var isUsersEvent: Bool {
+      guard let type = NSApp?.currentEvent?.type else { return false }
+      return [.leftMouseDown, .leftMouseUp, .keyDown].contains(type)
+    }
+  #endif
 }

@@ -21,6 +21,7 @@ public struct KitSearchField<Scope: KitOption>: View {
   /// In a bar the content scrolls on under: the field draws opaque over the bar's ground.
   @Environment(\.contBarGround) private var barGround
   @Environment(\.contBarSearch) private var barSearch
+  @Environment(\.kitWindowIsActive) private var isWindowActive
 
   /// A search with a scope pop-up over `scopes`. The prompt and count are keys (literals), looked up in the app's
   /// strings.
@@ -123,11 +124,16 @@ public struct KitSearchField<Scope: KitOption>: View {
     .contentShape(shape)
     .onTapGesture { isFocused = true }
     .onAppear {
-      barSearch?.fieldAppeared()
-      if barSearch?.takeFocus() == true { isFocused = true }
+      guard let barSearch else { return }
+      barSearch.fieldArrived()
+      guard barSearch.takeFocus() else { return }
+      isFocused = true
+      // On the Mac the field takes the keyboard only once it is in the window.
+      Task { @MainActor in isFocused = true }
     }
+    .onChange(of: isWindowActive) { _, isActive in if isActive { barSearch?.fieldArrived() } }
     .onChange(of: isFocused) { _, isFocused in
-      if barSearch?.focusChanged(isFocused) == false { self.isFocused = false }
+      if barSearch?.focusChanged(isFocused, isWindowActive: isWindowActive) == false { self.isFocused = false }
     }
     .onChange(of: barSearch?.isOpen) { _, isOpen in
       if isOpen == false, isFocused { isFocused = false }
