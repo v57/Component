@@ -610,9 +610,9 @@ private struct SettingsPage<Content: View, Controls: View>: View {
 
   private var bar: some View {
     HStack(spacing: 8) {
-      Text(info.title).kitFont(.title2).lineLimit(1).accessibilityAddTraits(.isHeader)
+      Text(info.title).kitFont(.title2).lineLimit(1).accessibilityAddTraits(.isHeader).layoutPriority(2)
       Spacer(minLength: 12)
-      controls
+      controls.layoutPriority(1)
       if let done = model?.done { Button("Done", action: done).buttonStyle(.kitPrimary) }
     }
     .padding(.leading, SettingsMetrics.side(idiom) + 12 * idiom.scale)

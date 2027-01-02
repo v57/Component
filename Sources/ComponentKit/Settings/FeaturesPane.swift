@@ -94,7 +94,12 @@ private struct FeaturesControls: View {
       if hasUndo {
         Button("Undo") { model.undo() }.buttonStyle(SettingsLinkStyle())
       } else if !isDefault {
-        Button("Restore Defaults") { model.restoreDefaults() }.buttonStyle(.kit)
+        // A portrait iPad's title row hasn't the room for both words beside the switch and Done.
+        ViewThatFits(in: .horizontal) {
+          Button("Restore Defaults") { model.restoreDefaults() }.fixedSize()
+          Button("Restore") { model.restoreDefaults() }.accessibilityLabel("Restore Defaults")
+        }
+        .buttonStyle(.kit)
       }
       if model.picture != nil, idiom != .phone {
         KitSegmented(selection: shown, options: [("Picture", FeaturesView.picture), ("List", FeaturesView.list)])
