@@ -131,7 +131,11 @@ public struct KitPictureShape<ID: KitFeatureID> {
   /// A step to the right: what is inside the row before.
   public static func inset(_ shapes: Self...) -> Self { Self(.inset(shapes.map(\.node))) }
   /// A box in a card: a field of many lines.
-  public static func box(_ shapes: Self...) -> Self { Self(.box(shapes.map(\.node))) }
+  public static func box(_ shapes: Self...) -> Self { Self(.box(shapes.map(\.node), .box)) }
+  /// A panel in a card: numbers on a ground of their own.
+  public static func panel(_ shapes: Self...) -> Self { Self(.box(shapes.map(\.node), .panel)) }
+  /// The field at a chat's end.
+  public static func composer(_ shapes: Self...) -> Self { Self(.box(shapes.map(\.node), .composer)) }
   /// Parts as a grid of two columns.
   public static func grid(_ shapes: Self...) -> Self { Self(.grid(shapes.map(\.node))) }
   /// Lies over the page's lower edge.
@@ -246,7 +250,7 @@ indirect enum PictureNode {
   case columns([PictureNode], isFilling: Bool)
   case column([PictureNode], PictureColumnWidth)
   case inset([PictureNode])
-  case box([PictureNode])
+  case box([PictureNode], PictureBoxLook)
   case grid([PictureNode])
   case floating([PictureNode])
   case space
@@ -264,7 +268,7 @@ indirect enum PictureNode {
   var children: [PictureNode] {
     switch self {
     case .with(_, let nodes), .pair(let nodes), .card(let nodes, _), .line(let nodes), .flow(let nodes),
-      .columns(let nodes, _), .column(let nodes, _), .inset(let nodes), .box(let nodes), .grid(let nodes),
+      .columns(let nodes, _), .column(let nodes, _), .inset(let nodes), .box(let nodes, _), .grid(let nodes),
       .floating(let nodes), .history(let nodes), .chat(let nodes), .welcome(let nodes), .centered(let nodes),
       .item(_, _, _, _, let nodes):
       nodes
@@ -280,8 +284,13 @@ indirect enum PictureNode {
   }
 
   var isCard: Bool { if case .card = self { true } else { false } }
+  /// A card that takes what is left of its column.
+  var filling: PictureNode { if case .card(let nodes, _) = self { .card(nodes, isFilling: true) } else { self } }
+
   var isPart: Bool { if case .part = self { true } else { false } }
 }
+
+enum PictureBoxLook { case box, panel, composer }
 
 /// What stands where in an app's window.
 struct PictureTree {

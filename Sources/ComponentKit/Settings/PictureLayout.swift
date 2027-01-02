@@ -30,7 +30,11 @@ struct PictureFlex: Layout {
   private func lengths(_ subviews: Subviews, main room: CGFloat?, cross: CGFloat?) -> [CGFloat] {
     let gaps = spacing * CGFloat(max(0, subviews.count - 1))
     var lengths = subviews.map { subview -> CGFloat in
-      if axis == .horizontal, let share = subview[PictureShareKey.self] { return (room ?? 0) * share }
+      if axis == .horizontal, let share = subview[PictureShareKey.self] {
+        guard subview[PictureFloorKey.self] else { return (room ?? 0) * share }
+        // Never narrower than the parts in it, up to half of the line.
+        return max((room ?? 0) * share, min((room ?? 0) / 2, self.main(subview.sizeThatFits(.unspecified))))
+      }
       if subview[PictureGrowKey.self], room != nil { return subview[PictureFloorKey.self] ? self.main(subview.sizeThatFits(.unspecified)) : 0 }
       return self.main(subview.sizeThatFits(proposal(nil, crossProposal(subview, cross))))
     }

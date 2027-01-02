@@ -324,8 +324,8 @@ enum Likenesses {
             .card(
               .head(22, 54),
               .shortColumns(
-                .column(.progress(54), .progress(62, hue: .purple), .progress(30), .progress(6, hue: .green)),
-                .column(.text(40, .title), .chart())))),
+                .column(.panel(.progress(54), .progress(62, hue: .purple), .progress(30), .progress(6, hue: .green))),
+                .column(.panel(.text(40, .title), .chart()))))),
           .aside(.card(.head(24, 66), .flow(.icon(.teal, .medium), .icon(.blue, .medium), .icon(.yellow, .medium), .icon(.orange, .medium), .icon(.gray, .medium), .icon(.gray, .medium))))),
         .card(.head(20, 44), .grid(part("access", .piece), part("launcher", .piece), part("files", .piece), part("cameras", .piece))),
         .card(
@@ -370,7 +370,7 @@ enum Likenesses {
               .item(38, 74, hue: .blue), .card(.item(30, 20, hue: .blue)), .card(.item(24, 38, hue: .blue)), .line(.word(70), .tag(.blue, 20)),
               .line(.word(60), .tag(.orange, 24)), .item(34, 62, hue: .purple), .card(.item(28, 18, hue: .green)),
               .line(.word(64), .tag(.purple, 18)), .item(36, 40, hue: .blue), .card(.item(26, 20, hue: .blue)), .item(34, 66, hue: .orange)),
-            .box(.word(74, .quiet))),
+            .composer(.word(74, .quiet))),
           .aside(
             .card(
               .head(54, 70), .item(30, 60, hue: .blue), .item(24, 60, hue: .purple), .item(26, 60, hue: .gray), .item(32, 60, hue: .indigo),
@@ -455,8 +455,8 @@ enum Likenesses {
             part("openFromDevice", .piece)),
           .narrow(
             196,
-            .card(
-              part("recentVideos", .piece),
+            .tallCard(
+              .line(part("recentVideos", .piece)),
               .with(
                 at("recentVideos"), .item(46, 30, hue: .purple, end: .word(22, .quiet)), .item(50, 26, hue: .brown, end: .word(22, .quiet)),
                 .item(40, 52, hue: .purple, end: .word(22, .quiet)), .item(44, 48, hue: .green, end: .word(22, .quiet))))))

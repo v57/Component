@@ -253,12 +253,14 @@ struct SettingsResults: View {
         card(facts)
       }
       if model.hits.isEmpty {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(spacing: 3) {
           Text("Nothing called “\(model.query.trimmingCharacters(in: .whitespaces))”").kitFont(.headline)
           Text("Try another word for it.").kitFont(.callout).foregroundStyle(.kitSecondary)
         }
+        .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
-        .padding(EdgeInsets(horizontal: 12, vertical: 8))
+        .frame(maxWidth: .infinity)
+        .padding(EdgeInsets(horizontal: 12, vertical: 20))
         .transition(.opacity)
       }
     }

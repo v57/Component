@@ -37,12 +37,18 @@ struct PicturePageView: View {
 
   /// The branch runs behind the commits' marks, down from the second card.
   private func history(_ nodes: [PictureNode]) -> some View {
-    PictureNodes(nodes: nodes, axis: .vertical, spacing: 5, place: .page)
-      .overlay(alignment: .topLeading) {
-        Rectangle().fill(PictureHue(.blue)).frame(width: 1.5 * unit).padding(.top, 22 * unit).padding(.leading, 11.5 * unit)
-          .blendMode(.normal)
-      }
+    PictureNodes(nodes: nodes.enumerated().map { $0.offset == nodes.count - 1 ? $0.element.filling : $0.element }, axis: .vertical, spacing: 5, place: .page)
+      .environment(\.pictureIsHistory, true)
       .frame(maxHeight: .infinity, alignment: .top)
+      .overlayPreferenceValue(PictureDotsKey.self, alignment: .topLeading) { dots in
+        GeometryReader { proxy in
+          Rectangle().fill(PictureHue(.blue)).frame(width: 1.5 * unit).padding(.top, 22 * unit).padding(.leading, 11.5 * unit)
+          ForEach(Array(dots.enumerated()), id: \.offset) { _, dot in
+            let frame = proxy[dot.bounds]
+            Circle().fill(PictureHue(dot.hue ?? .gray)).frame(width: frame.width, height: frame.height).offset(x: frame.minX, y: frame.minY)
+          }
+        }
+      }
       .clipped()
   }
 
@@ -320,6 +326,8 @@ private struct PictureMap: View {
   var body: some View {
     Canvas { context, size in
       let scale = max(size.width / 200, size.height / 130)
+      // Its middle stays in the middle.
+      context.translateBy(x: (size.width - 200 * scale) / 2, y: (size.height - 130 * scale) / 2)
       context.scaleBy(x: scale, y: scale)
       func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
       context.fill(Path(CGRect(x: 0, y: 0, width: 200, height: 130)), with: .color(RGBA(0xa7d3df).color))

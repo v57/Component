@@ -11,6 +11,7 @@ public struct ComponentApp: App {
   public var body: some Scene {
     WindowGroup("Component") {
       CatalogView()
+        .modifier(OpenSettingsAtLaunch())
         .environment(model)
         .kitToasts()
         .environment(\.kitIncreaseContrast, model.increaseContrast)
@@ -20,7 +21,6 @@ public struct ComponentApp: App {
         // `--hitch-test <report>` (DEBUG): walks and scrolls every page, writing its hitches (`HitchTest.swift`).
         .hitchTest(model)
         #if os(macOS)
-          .modifier(OpenSettingsAtLaunch())
           .modifier(OpenSinglePaneAtLaunch())
         #endif
     }

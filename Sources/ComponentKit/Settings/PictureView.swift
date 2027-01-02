@@ -63,6 +63,19 @@ enum PictureInk {
 extension EnvironmentValues {
   /// How much larger than the Mac's the picture is drawn (iPad, Apple TV).
   @Entry var pictureUnit: CGFloat = 1
+  /// In a history: an entry's mark is a dot on its branch.
+  @Entry var pictureIsHistory: Bool = false
+}
+
+/// A commit's dot. The branch is drawn over the cards it runs across, and the dots over the branch.
+struct PictureDot {
+  var bounds: Anchor<CGRect>
+  var hue: Hue?
+}
+
+struct PictureDotsKey: PreferenceKey {
+  static let defaultValue: [PictureDot] = []
+  static func reduce(value: inout [PictureDot], nextValue: () -> [PictureDot]) { value += nextValue() }
 }
 
 /// The whole picture: the desk, the menu bar, the window, and what is outside it.
@@ -228,6 +241,8 @@ struct PictureNodes: View {
   var cross: PictureFlex.Cross?
   var spreads = false
   var minimum: CGFloat = 0
+  /// The room on either side of a part, where the other shapes stand close.
+  var partGap: CGFloat = 0
   let place: PictureSpot
   @Environment(\.pictureUnit) private var unit
 
@@ -237,7 +252,14 @@ struct PictureNodes: View {
       minimum: minimum * unit
     ) {
       // A picture never changes: its shapes are told apart by where they stand.
-      ForEach(Array(nodes.enumerated()), id: \.offset) { PictureNodeView(node: $0.element, place: place) }
+      ForEach(Array(nodes.enumerated()), id: \.offset) { index, node in
+        if partGap > 0 {
+          PictureNodeView(node: node, place: place)
+            .padding(.top, index > 0 && (node.isPart || nodes[index - 1].isPart) ? partGap * unit : 0)
+        } else {
+          PictureNodeView(node: node, place: place)
+        }
+      }
     }
   }
 }
@@ -250,7 +272,7 @@ struct PictureNodeView: View {
   var body: some View {
     switch node {
     case .part(let id, let style):
-      PicturePart(id: id, style: style, isLoose: place == .bar, fills: place == .sidebarCard || style == .wide)
+      PicturePart(id: id, style: style, isLoose: place == .bar, fills: place == .sidebarCard || place == .pageCard || style == .wide)
     case .with(let id, let nodes):
       PictureWith(id: id) {
         PictureNodes(nodes: nodes, axis: place == .bar ? .horizontal : .vertical, spacing: place == .bar ? 4 : 0, place: place)
@@ -270,7 +292,7 @@ struct PictureNodeView: View {
       PictureRow(title: title, hue: hue, isSelected: isSelected)
     case .item(let title, let subtitle, let hue, let isSelected, let end):
       HStack(spacing: 5 * unit) {
-        PictureTile(hue: hue, side: 9, radius: 3)
+        PictureEntryMark(hue: hue)
         PictureLines(title: title, subtitle: subtitle, height: 2.5, spacing: 2.5)
         ForEach(Array(end.enumerated()), id: \.offset) { PictureNodeView(node: $0.element, place: place) }
       }
@@ -296,6 +318,7 @@ struct PictureNodeView: View {
 private struct PictureMoreView: View {
   let node: PictureNode
   let place: PictureSpot
+  @Environment(\.pictureIsHistory) private var isHistory
   @Environment(\.pictureUnit) private var unit
   @Environment(\.colorScheme) private var scheme
 
@@ -363,10 +386,19 @@ private struct PictureMoreView: View {
         .frame(width: width.points.map { $0 * unit })
     case .inset(let nodes):
       PictureNodes(nodes: nodes, axis: .vertical, spacing: 0, place: place).padding(.leading, 8 * unit)
-    case .box(let nodes):
+    case .box(let nodes, .box):
       PictureNodes(nodes: nodes, axis: .vertical, spacing: 4, cross: .start, place: place)
         .padding(5 * unit)
         .overlay { RoundedRectangle(cornerRadius: 4 * unit).strokeBorder(KitColor.pictureShape, lineWidth: 0.5) }
+    case .box(let nodes, .panel):
+      PictureNodes(nodes: nodes, axis: .vertical, spacing: 4, cross: .start, spreads: true, place: place)
+        .padding(5 * unit)
+        .background(KitColor.pictureFaint, in: .rect(cornerRadius: 5 * unit))
+    case .box(let nodes, .composer):
+      PictureNodes(nodes: nodes, minimum: 18, place: .bar)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 8 * unit)
+        .background { PictureGround(radius: 7) }
     case .grid(let nodes): grid(nodes)
     case .floating: EmptyView()
     default: PicturePageView(node: node)
@@ -376,7 +408,7 @@ private struct PictureMoreView: View {
   private func card(_ nodes: [PictureNode], isFilling: Bool) -> some View {
     let inRail = place == .sidebar
     return PictureNodes(
-      nodes: nodes, axis: .vertical, spacing: inRail ? nodes.contains(where: \.isPart) && nodes.count > 1 ? 5 : 0 : 5,
+      nodes: nodes, axis: .vertical, spacing: inRail ? 0 : isHistory && isFilling ? 3 : 5, partGap: inRail ? 5 : 0,
       place: inRail ? .sidebarCard : .pageCard)
       .padding(inRail ? EdgeInsets(horizontal: 2 * unit, vertical: 2 * unit)
         : EdgeInsets(top: 5 * unit, leading: 5 * unit, bottom: 6 * unit, trailing: 5 * unit))
@@ -411,7 +443,7 @@ private struct PictureColumnValues: ViewModifier {
   func body(content: Content) -> some View {
     switch node {
     case .column(_, .aside):
-      content.layoutValue(key: PictureShareKey.self, value: 0.31)
+      content.layoutValue(key: PictureShareKey.self, value: 0.31).layoutValue(key: PictureFloorKey.self, value: !node.parts.isEmpty)
     case .column(_, .points):
       content
     default:
@@ -430,6 +462,17 @@ private struct PictureGround: View {
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: radius * unit, style: .continuous)
     shape.fill(KitColor.pictureCard).overlay { shape.stroke(line, lineWidth: 0.5) }
+  }
+}
+
+private struct PictureEntryMark: View {
+  let hue: Hue?
+  @Environment(\.pictureIsHistory) private var isHistory
+
+  var body: some View {
+    PictureTile(hue: hue, side: 9, radius: 3)
+      .opacity(isHistory ? 0 : 1)
+      .anchorPreference(key: PictureDotsKey.self, value: .bounds) { isHistory ? [PictureDot(bounds: $0, hue: hue)] : [] }
   }
 }
 

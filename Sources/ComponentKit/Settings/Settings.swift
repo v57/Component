@@ -227,13 +227,16 @@ extension View {
 private struct SettingsDress: ViewModifier {
   let model: SettingsModel
 
-  private static let blue = Color(.sRGB, red: 0, green: 0.478, blue: 1)
+  /// The kit's own accent: settings look the same in every app, whatever its colour.
+  private static let blue = EnvironmentValues().kitAccent
 
   func body(content: Content) -> some View {
     content
       .environment(\.settingsModel, model)
       .environment(\.formLook, .settings)
       .environment(\.kitAccent, Self.blue)
+      // A page behind them may have a hue of its own; the settings don't take it on.
+      .environment(\.kitPageHue, nil)
       .tint(Self.blue)
   }
 }

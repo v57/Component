@@ -15,6 +15,12 @@ struct SettingsPage: View {
     _state = State(initialValue: named.flatMap(ShellSettings.State.init) ?? .picture)
   }
 
+  /// Picture or List is one choice for the whole app, so a state shows its own.
+  private func show(_ item: ShellSettings.State) {
+    UserDefaults.standard.set(item == .list ? "list" : "picture", forKey: "v57.settings.featuresView")
+    state = item
+  }
+
   var body: some View {
     CatalogPage(page: .settings, maxWidth: 1100) {
       SpecimenSection(
@@ -23,10 +29,10 @@ struct SettingsPage: View {
         VStack(alignment: .leading, spacing: 12) {
           KitFlowLayout(spacing: 6) {
             ForEach(ShellSettings.State.allCases, id: \.self) { item in
-              Toggle(item.title, isOn: Binding { state == item } set: { _ in state = item }).toggleStyle(.kitChip)
+              Toggle(item.title, isOn: Binding { state == item } set: { _ in show(item) }).toggleStyle(.kitChip)
             }
           }
-          ShellSettingsFrame(state: state).id(state)
+          ShellSettingsFrame(state: state).id(state).onAppear { show(state) }
         }
         CodeSnippet(ShellSettings.code)
       }
@@ -40,7 +46,10 @@ struct SettingsPage: View {
         VStack(alignment: .leading, spacing: 12) {
           KitFlowLayout(spacing: 6) {
             ForEach(LikenessApp.allCases) { app in
-              Toggle(app.title, isOn: Binding { gallery == app } set: { _ in gallery = app }).toggleStyle(.kitChip)
+              Toggle(app.title, isOn: Binding { gallery == app } set: { _ in
+                show(.picture)
+                gallery = app
+              }).toggleStyle(.kitChip)
             }
           }
           LikenessFrame(app: gallery).id(gallery)
@@ -180,23 +189,29 @@ private struct PhoneSettingsFrame: View {
   }
 }
 
-/// An app's picture alone, working.
 private struct LikenessFrame: View {
   let app: LikenessApp
+
+  var body: some View {
+    WindowFrame(height: 690) { LikenessSettings(app: app) }.frame(maxWidth: 780)
+  }
+}
+
+/// An app's picture alone, working.
+struct LikenessSettings: View {
+  let app: LikenessApp
+  var window = KitSettingsWindow.framed
   @State private var features = KitFeatures<AnyFeature>(defaults: .scratch("likeness"))
   @State private var pane = "Features"
 
   var body: some View {
-    WindowFrame(height: 690) {
-      KitSettings(selection: $pane) {
-        KitFeaturesPane(features) {
-          for part in app.parts { feature(part) }
-        } picture: {
-          Likenesses.picture(app)
-        }
+    KitSettings(selection: $pane, window: window) {
+      KitFeaturesPane(features) {
+        for part in app.parts { feature(part) }
+      } picture: {
+        Likenesses.picture(app)
       }
     }
-    .frame(maxWidth: 780)
   }
 
   private func feature(_ part: LikenessApp.Part) -> KitFeature<AnyFeature> {
