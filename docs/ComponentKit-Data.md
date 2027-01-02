@@ -134,7 +134,7 @@ KitWelcome(appName: "Notes") {
 | API | What it is |
 |---|---|
 | `KitWelcome(appName:version:icon:emptyTitle:emptyMessage:searchText:searchPrompt:onDrop:actions:recents:)` | The welcome with one list. A form with `source:` and `projects:` shows Recent and Projects (`WelcomeSource`). |
-| `.options(_:)`, `.listTitle(_:)`, `.emptyState(systemImage:status:)` | More options under the list; a name for the list; a live icon while the list waits on work. |
+| `.options(_:)`, `.listTitle(_:)`, `.emptyState(systemImage:status:)`, `.listHidden(_:)` | More options under the list; a name for the list; a live icon while the list waits on work; no list at all, for an app whose recent items are turned off. |
 | `WelcomeAction(_:detail:systemImage:action:)` | One of the welcome's actions. |
 | `RecentItem(_:subtitle:date:status:statusHue:systemImage:image:imageData:id:action:)` | A recent item or shared project. Pass `id:` when titles can repeat. |
 | `KitAppIcon(size:)`, `KitAppIcon(image:size:isShaped:)`, `KitAppIcon(data:size:isShaped:)` | The running app's icon, or any app's from a picture. |

@@ -55,6 +55,7 @@ public struct KitWelcome<Actions: View, Recents: View, Projects: View>: View {
   var searchPrompt: KitString
   var optionsView: AnyView?
   var listTitle = KitString("Recent")
+  var hidesList = false
   var emptyIcon: (systemImage: String, status: WorkStatus)?
   @State private var identityHeight: CGFloat = 320
   @State private var ownSource = WelcomeSource.recent
@@ -159,6 +160,18 @@ public struct KitWelcome<Actions: View, Recents: View, Projects: View>: View {
     return welcome
   }
 
+  /// Leaves the list out while the app's recent items are turned off: the identity and the actions stand alone, centred
+  /// in the pane. An empty list that is only empty so far stays, with its message.
+  ///
+  /// ```swift
+  /// KitWelcome { … } recents: { … }.listHidden(!features.isOn(.recent))
+  /// ```
+  public func listHidden(_ isHidden: Bool = true) -> Self {
+    var welcome = self
+    welcome.hidesList = isHidden
+    return welcome
+  }
+
   /// Puts a live icon over the empty list's title, for a list that waits on work ("Waiting for Your Keys" while
   /// a new device's keys arrive).
   ///
@@ -195,7 +208,9 @@ public struct KitWelcome<Actions: View, Recents: View, Projects: View>: View {
       let available = size.height - margin * 2
       ScrollView {
         Group {
-          if isWide {
+          if hidesList {
+            identity.frame(maxWidth: isWide ? 340 : idiom == .phone ? .infinity : 520)
+          } else if isWide {
             HStack(alignment: .center, spacing: 32) {
               identity.frame(width: 340)
               listCard
