@@ -212,6 +212,12 @@ public enum Hue: String, CaseIterable, Hashable, Sendable {
   /// A soft tinted ground (tiles, chips, banners): the hue at 15% (16% for chips).
   public func soft(_ amount: Double = 0.15) -> HueStyle { HueStyle(hue: self, role: .soft(amount)) }
 
+  /// The hue as a glyph on its own soft tile, 3:1 from it: darker than `fill` where that is light, lighter in the dark
+  /// where it is deep.
+  var glyph: HueStyle { HueStyle(hue: self, role: .glyph) }
+  /// The hue as a tile under a white glyph, 3:1 from it.
+  var solid: HueStyle { HueStyle(hue: self, role: .solid) }
+
   /// The fill as a `Color`, resolved where it's drawn (`environment`: the scheme, the app's accent), for an API that
   /// takes only a `Color` (a strikethrough's or underline's colour, a shadow, a gradient stop).
   ///
@@ -256,6 +262,49 @@ public enum Hue: String, CaseIterable, Hashable, Sendable {
     }
   }
 
+  var lightGlyph: RGBA {
+    switch self {
+    case .accent, .blue: RGBA(0x007aff)
+    case .green: RGBA(0x1e9c31)
+    case .orange: RGBA(0xc47300)
+    case .red: RGBA(0xee352b)
+    case .yellow: RGBA(0xa88100)
+    case .teal: RGBA(0x4390a5)
+    case .indigo: RGBA(0x5856d6)
+    case .purple: RGBA(0xaf52de)
+    case .pink: RGBA(0xc93bb4)
+    case .brown: RGBA(0x997c57)
+    case .gray: RGBA(0x828287)
+    }
+  }
+
+  var darkGlyph: RGBA {
+    switch self {
+    case .accent, .blue: RGBA(0x4aa4ff)
+    case .green: RGBA(0x32d74b)
+    case .orange: RGBA(0xff9f0a)
+    case .red: RGBA(0xff7269)
+    case .yellow: RGBA(0xffd60a)
+    case .teal: RGBA(0x6ac4dc)
+    case .indigo: RGBA(0x9f9df2)
+    case .purple: RGBA(0xce82f5)
+    case .pink: RGBA(0xe37fd5)
+    case .brown: RGBA(0xbaa182)
+    case .gray: RGBA(0xa8a8ad)
+    }
+  }
+
+  /// The ground under a white glyph.
+  var lightSolid: RGBA {
+    switch self {
+    case .green: RGBA(0x21a335)
+    case .orange: RGBA(0xd17a00)
+    case .yellow: RGBA(0xb08a00)
+    case .teal: RGBA(0x4b98ad)
+    default: light
+    }
+  }
+
   var lightText: RGBA {
     switch self {
     case .accent, .blue: RGBA(0x0a5cc2)
@@ -291,7 +340,7 @@ public enum Hue: String, CaseIterable, Hashable, Sendable {
 
 /// A hue resolved for where it's drawn; `.accent` reads the app's accent from the environment.
 public struct HueStyle: ShapeStyle, Hashable, Sendable {
-  enum Role: Hashable, Sendable { case fill, text, soft(Double) }
+  enum Role: Hashable, Sendable { case fill, text, soft(Double), glyph, solid }
   let hue: Hue
   let role: Role
 
@@ -312,6 +361,12 @@ public struct HueStyle: ShapeStyle, Hashable, Sendable {
       return base
     case .soft(let amount):
       return base.opacity(amount)
+    case .glyph:
+      if hue == .accent { return dark ? base.mixed(with: .white(1), 0.72) : base }
+      return dark ? hue.darkGlyph : hue.lightGlyph
+    case .solid:
+      if hue == .accent { return base }
+      return hue.lightSolid
     case .text:
       if hue == .accent {
         // The accent dark enough for text: 62% with black in light, 55% with white in dark.

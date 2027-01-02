@@ -42,7 +42,7 @@ public struct KitInterfaceSettings: View {
         }
         .disabled(!interface.playsSounds)
       }
-      FormCard {
+      FormCard("Motion") {
         FormRow(
           "Animations", help: "Off, everything changes at once. Work still shows its progress.", systemImage: "wind",
           hue: .teal
@@ -127,6 +127,13 @@ public struct KitInterfacePane: View {
     SettingsPane("Sounds & Motion", systemImage: "speaker.wave.2", hue: .pink, section: section, id: id) {
       KitInterfaceSettings(isShared: isShared)
     }
+    .words("sound animation effects")
+    .finds(
+      KitFind("Interface sounds", words: "mute silent audio noise", group: "Sounds"),
+      KitFind("Sound pack", values: KitSoundPack.allCases.map(\.title), group: "Sounds"),
+      KitFind("What you hear", words: "amount results moments touches", group: "Sounds"),
+      KitFind("Volume", words: "loud quiet", group: "Sounds"),
+      KitFind("Animations", words: "reduce motion effects speed", group: "Motion", systemImage: "wind", hue: .teal))
   }
 }
 

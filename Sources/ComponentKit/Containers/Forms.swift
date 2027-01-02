@@ -19,7 +19,10 @@ public struct FormCard<Content: View>: View {
   var title: KitString?
   var footer: KitString?
   @ViewBuilder var content: Content
+  /// In the settings, a row without an icon stands under the names of those that have one.
+  @State private var hasTiles = false
   @Environment(\.kitIdiom) private var idiom
+  @Environment(\.formLook) private var look
 
   /// A card titled by keys (literals), looked up in the app's strings.
   public init(
@@ -41,27 +44,47 @@ public struct FormCard<Content: View>: View {
   }
 
   public var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
+    let isSettings = look == .settings
+    let radius = isSettings ? SettingsMetrics.cardRadius(idiom) : ContMetrics.cardRadius(idiom)
+    VStack(alignment: .leading, spacing: isSettings ? 0 : 8) {
       if let title {
         FormHeading(title: title)
       }
       VStack(alignment: .leading, spacing: 0) { content }
-        // Every row draws the hairline above it; the first row's falls under this 1pt mask.
-        .mask {
-          VStack(spacing: 0) {
-            Color.clear.frame(height: 1)
-            Rectangle().fill(.black)
-          }
+        .environment(\.formIndentsRows, isSettings && hasTiles)
+        .onPreferenceChange(FormTilesKey.self) { hasTiles in
+          MainActor.assumeIsolated { if isSettings { self.hasTiles = hasTiles } }
         }
-        .kitSurface(.card, cornerRadius: ContMetrics.cardRadius(idiom))
+        .modifier(FormFirstLineHidden())
+        .clipShape(.rect(cornerRadius: isSettings ? radius : 0, style: .continuous))
+        .kitSurface(.card, cornerRadius: radius)
       if let footer {
         Text(footer)
           .kitFont(.caption)
           .padding(.horizontal, 12)
+          .padding(.top, isSettings ? 7 : 0)
           .fixedSize(horizontal: false, vertical: true)
       }
     }
   }
+}
+
+/// Every row draws the hairline above it; the first row's falls under this 1pt mask.
+struct FormFirstLineHidden: ViewModifier {
+  func body(content: Content) -> some View {
+    content.mask {
+      VStack(spacing: 0) {
+        Color.clear.frame(height: 1)
+        Rectangle().fill(.black)
+      }
+    }
+  }
+}
+
+/// Whether a row of the card has an icon.
+struct FormTilesKey: PreferenceKey {
+  static let defaultValue = false
+  static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
 /// A live preview of what a group of settings does, as a row of its `FormCard`: the card's width, at the head of the
@@ -127,12 +150,17 @@ public struct FormHeading: View {
   public init(_ title: some StringProtocol) { self.init(title: KitString(verbatim: String(title))) }
 
   init(title: KitString) { self.title = title }
+  @Environment(\.formLook) private var look
 
   public var body: some View {
-    Text(title)
-      .kitFont(.headline)
-      .padding(.horizontal, 12)
-      .accessibilityAddTraits(.isHeader)
+    if look == .settings {
+      SettingsHeading(title: title)
+    } else {
+      Text(title)
+        .kitFont(.headline)
+        .padding(.horizontal, 12)
+        .accessibilityAddTraits(.isHeader)
+    }
   }
 }
 
@@ -186,12 +214,15 @@ public struct FormRow<Control: View, Field: View>: View {
   var detailView: AnyView?
   var previewView: AnyView?
   var customTile: AnyView?
+  var failure: FeatureNote?
   @ViewBuilder var control: Control
   @ViewBuilder var field: Field
   @FocusState private var fieldFocused: Bool
   @Environment(\.kitIdiom) private var idiom
   @Environment(\.isEnabled) private var isEnabled
   @Environment(\.kitFormHelpWhileEditing) private var helpWhileEditing
+  @Environment(\.formLook) private var look
+  @Environment(\.formIndentsRows) private var indentsRows
 
   init(
     title: KitString, help: KitString?, systemImage: String?, hue: Hue, error: KitString?, status: WorkStatus,
@@ -254,6 +285,32 @@ public struct FormRow<Control: View, Field: View>: View {
     return row
   }
 
+  /// What failed the last time, why, and Try Again, as a line under the row with a red dot: for work the row started (a
+  /// download, a sign-in). `what` nil is nothing. Say what failed and why in two short sentences.
+  ///
+  /// ```swift
+  /// FormRow("Session tool", help: "Shell uses tmux until it's installed", systemImage: "arrow.down.circle") { … }
+  ///   .failed(install.hasFailed ? "Couldn't download it." : nil, why: "This Mac isn't online.") { install.start() }
+  /// ```
+  public func failed(
+    _ what: LocalizedStringKey?, why: LocalizedStringKey? = nil, retry: (@MainActor () -> Void)? = nil
+  ) -> Self { failed(KitString(what), why: KitString(why), retry: retry) }
+
+  /// The same with strings shown as they are.
+  @_disfavoredOverload
+  public func failed(_ what: String?, why: String? = nil, retry: (@MainActor () -> Void)? = nil) -> Self {
+    failed(KitString(verbatim: what), why: KitString(verbatim: why), retry: retry)
+  }
+
+  private func failed(_ what: KitString?, why: KitString?, retry: (@MainActor () -> Void)?) -> Self {
+    var row = self
+    row.failure = what.map { what in
+      let text = why.map { KitString(verbatim: what.string + " " + $0.string) } ?? what
+      return FeatureNote(text: text, kind: .failed, button: retry == nil ? nil : KitString("Try Again"), action: retry)
+    }
+    return row
+  }
+
   /// Shows what the setting does, live, in a scene under the row, lined up with its title: the row's value drawn on
   /// sample content (a colour scheme on a few lines of a terminal, a font on a line of code). It takes no clicks, and
   /// says nothing to VoiceOver: the row's title and help do. `isInteractive` lets its own buttons take them: one
@@ -273,7 +330,12 @@ public struct FormRow<Control: View, Field: View>: View {
 
   public var body: some View {
     let tile: CGFloat = idiom.size(24, touch: 30)
+    let isStandard = look == .standard
+    // An option has no icon of its own: it stands under its feature's.
+    let systemImage = look == .options ? nil : systemImage
     let lead: CGFloat = systemImage == nil ? 0 : tile + 12
+    let indent: CGFloat = systemImage == nil && indentsRows ? tile + 12 : 0
+    let line: CGFloat = isStandard ? idiom.size(40, touch: 48) : look == .options ? idiom.size(26, touch: 38) : idiom.size(30, touch: 40)
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 12) {
         if let customTile, systemImage != nil {
@@ -281,8 +343,10 @@ public struct FormRow<Control: View, Field: View>: View {
         } else if let systemImage {
           if tileStatus != .idle {
             LiveIcon(systemImage: systemImage, hue: error == nil ? hue : .red, status: tileStatus, size: tile)
-          } else {
+          } else if isStandard {
             ContFormTile(systemImage: systemImage, hue: error == nil ? hue : .red, size: tile)
+          } else {
+            SettingsTile(systemImage: systemImage, hue: error == nil ? hue : .red, size: tile)
           }
         }
         // The title beside the control, or over it when the control would squeeze the title (a colour picker, a
@@ -319,7 +383,7 @@ public struct FormRow<Control: View, Field: View>: View {
         }
         }
       }
-      .frame(minHeight: isStacked ? idiom.size(28, touch: 36) : idiom.size(40, touch: 48))
+      .frame(minHeight: isStacked ? idiom.size(28, touch: 36) : line)
       .modifier(ContFocusesOnTap(isOn: hasField, focus: $fieldFocused))
       if isStacked {
         control
@@ -351,17 +415,27 @@ public struct FormRow<Control: View, Field: View>: View {
         previewView
           .padding(EdgeInsets(top: 2, leading: lead, bottom: 6, trailing: 0))
       }
+      if let failure {
+        SettingsStateLine(note: failure)
+          .padding(EdgeInsets(top: 1, leading: lead, bottom: 4, trailing: 0))
+          .transition(.settingsFold)
+      }
     }
-    .padding(EdgeInsets(horizontal: 12, vertical: 6))
+    .padding(EdgeInsets(
+      top: isStandard || look == .options ? 6 : 7, leading: 12 + indent, bottom: isStandard || look == .options ? 6 : 7,
+      trailing: look == .options ? 8 : 12))
     .overlay(alignment: .top) {
       Rectangle()
         .fill(.kitSeparator)
         .frame(height: 0.5)
-        .padding(.leading, 12 + lead)
+        .padding(.leading, 12 + lead + indent)
     }
+    .preference(key: FormTilesKey.self, value: systemImage != nil)
+    .modifier(SettingsLit(title: title))
     .opacity(isEnabled ? 1 : 0.5)
     .animation(.kit, value: error)
     .animation(.kit, value: showsHelp)
+    .animation(.kitFold, value: failure != nil)
     .accessibilityElement(children: .contain)
   }
 }

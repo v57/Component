@@ -127,6 +127,34 @@ public struct KitLanguagesSettings: View {
 
 // MARK: - The scene's side
 
+/// The Languages pane, the same in every app's settings, with what the search finds in it:
+///
+/// ```swift
+/// KitSettings(selection: $pane) {
+///   SettingsPane("General", systemImage: "gearshape") { … }
+///   KitLanguagesPane()
+/// }
+/// ```
+public struct KitLanguagesPane: View {
+  private let section: LocalizedStringKey?
+  private let id: String?
+
+  public init(section: LocalizedStringKey? = "v57", id: String? = nil) {
+    self.section = section
+    self.id = id
+  }
+
+  public var body: some View {
+    SettingsPane("Languages", systemImage: "globe", hue: .green, section: section, id: id) { KitLanguagesSettings() }
+      .words("language translation locale")
+      .finds([
+        KitFind(
+          kind: .setting, title: KitString("\(KitLanguages.appName)'s language"), help: nil,
+          words: KitString("change language"), group: KitString("Language"))
+      ])
+  }
+}
+
 extension View {
   /// For each scene's root, inside `componentKit(accent:)`: rebuilds the scene when the app's strings change (a
   /// language downloaded, updated or removed, so every text shows it at once; the scene's view state starts over, as

@@ -31,17 +31,23 @@ public struct KitNeverContacts: View {
     self.message = message
   }
 
+  @Environment(\.formLook) private var look
+
   public var body: some View {
-    FormRow(
-      title: KitString("Nothing goes to us"),
-      help: message
-        ?? KitString("\(app) sends no requests to our servers, advertisers or trackers, and has no analytics."),
-      systemImage: "hand.raised", hue: .green, error: nil, status: .idle, control: { EmptyView() },
-      field: { EmptyView() })
+    let title = KitString("Nothing goes to us")
+    let help = message ?? KitString("\(app) sends no requests to our servers, advertisers or trackers, and has no analytics.")
+    if look == .settings {
+      KitFact(title: title, help: help, systemImage: "hand.raised")
+    } else {
+      FormRow(
+        title: title, help: help, systemImage: "hand.raised", hue: .green, error: nil, status: .idle,
+        control: { EmptyView() }, field: { EmptyView() })
+    }
   }
 }
 
-/// The Privacy pane's "What Git sends" card: the promise (`KitNeverContacts`), then every party the app talks to.
+/// Who the app talks to, for the Privacy pane: the promise (`KitNeverContacts`), then every party, each with when and why.
+/// In `KitSettings` they are facts, two cards of them; elsewhere form rows in one.
 ///
 /// ```swift
 /// KitPrivacyParties("Git", footer: "Links you click open in your browser.") {
@@ -81,10 +87,17 @@ public struct KitPrivacyParties<Content: View>: View {
     self.content = content
   }
 
+  @Environment(\.formLook) private var look
+
   public var body: some View {
-    FormCard(title: KitString("What \(app) sends"), footer: footer) {
-      KitNeverContacts(app: app, message: message)
-      content
+    if look == .settings {
+      FormCard(title: nil, footer: nil) { KitNeverContacts(app: app, message: message) }
+      FormCard(title: KitString("Who \(app) talks to"), footer: footer) { content }
+    } else {
+      FormCard(title: KitString("What \(app) sends"), footer: footer) {
+        KitNeverContacts(app: app, message: message)
+        content
+      }
     }
   }
 }
@@ -104,6 +117,8 @@ public struct KitPrivacyParty: View {
   var hue: Hue
   var when: KitString
   var why: KitString
+  private var pane: String?
+  @Environment(\.formLook) private var look
 
   /// A party named and described by keys (literals), looked up in the app's strings.
   public init(
@@ -132,7 +147,26 @@ public struct KitPrivacyParty: View {
     self.why = why
   }
 
+  /// The pane of the settings where that is turned on or off, by its id: a quiet link under the party (in `KitSettings`).
+  ///
+  /// ```swift
+  /// KitPrivacyParty("Apple, for iCloud", systemImage: "icloud", when: "While iCloud is on.", why: "…").leads(to: "iCloud")
+  /// ```
+  public func leads(to pane: String) -> Self {
+    var party = self
+    party.pane = pane
+    return party
+  }
+
   public var body: some View {
+    if look == .settings {
+      KitFact(title: name, help: KitString(verbatim: when.string + " " + why.string), systemImage: systemImage, pane: pane)
+    } else {
+      row
+    }
+  }
+
+  private var row: some View {
     FormRow(
       title: name, help: when, systemImage: systemImage, hue: hue, error: nil, status: .idle,
       control: { EmptyView() }, field: { EmptyView() })

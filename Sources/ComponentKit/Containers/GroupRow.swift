@@ -29,7 +29,11 @@ public struct GroupRow<Label: View, Trailing: View>: View {
   var action: (() -> Void)?
   @ViewBuilder var label: Label
   @ViewBuilder var trailing: Trailing
+  /// What the settings' search finds it by.
+  private var title: KitString?
   @Environment(\.controlSize) private var controlSize
+  @Environment(\.formLook) private var look
+  @Environment(\.formIndentsRows) private var indentsRows
   @Environment(\.kitIdiom) private var idiom
   @Environment(\.isEnabled) private var isEnabled
 
@@ -52,11 +56,19 @@ public struct GroupRow<Label: View, Trailing: View>: View {
       }
     }
     .overlay(alignment: .top) {
-      Rectangle().fill(.kitSeparator).frame(height: 0.5)
+      Rectangle().fill(.kitSeparator).frame(height: 0.5).padding(.leading, look == .standard ? 0 : side + indent)
     }
+    .modifier(SettingsLit(title: title ?? .empty))
     .opacity(isEnabled ? 1 : 0.5)
     // A row that is a button reads as one; otherwise the label reads as one and the controls stay reachable.
     .accessibilityElement(children: action == nil ? .contain : .combine)
+  }
+
+  private var side: CGFloat { idiom.isTouch && !isCompact && look == .standard ? 14 : 12 }
+  private var indent: CGFloat { indentsRows && look == .settings ? idiom.size(24, touch: 30) + 12 : 0 }
+  private var height: CGFloat {
+    guard look != .options else { return idiom.size(38, touch: 46) }
+    return isCompact ? 28 : idiom.isTouch ? 44 : 40
   }
 
   private var row: some View {
@@ -66,8 +78,9 @@ public struct GroupRow<Label: View, Trailing: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
       trailing
     }
-    .padding(EdgeInsets(horizontal: idiom.isTouch && !isCompact ? 14 : 12, vertical: isCompact ? 2 : 6))
-    .frame(minHeight: isCompact ? 28 : idiom.isTouch ? 44 : 40)
+    .padding(EdgeInsets(
+      top: isCompact ? 2 : 6, leading: side + indent, bottom: isCompact ? 2 : 6, trailing: look == .options ? 8 : side))
+    .frame(minHeight: height)
     .contentShape(.rect)
   }
 }
@@ -81,6 +94,7 @@ extension GroupRow {
   ) where Label == ContGroupRowTitle {
     self.init(
       action: action, label: { ContGroupRowTitle(title: KitString(title), help: KitString(help)) }, trailing: trailing)
+    self.title = KitString(title)
   }
 
   /// The same with strings shown as they are.
@@ -92,6 +106,7 @@ extension GroupRow {
     let title = KitString(verbatim: String(title))
     let help = KitString(verbatim: help)
     self.init(action: action, label: { ContGroupRowTitle(title: title, help: help) }, trailing: trailing)
+    self.title = title
   }
 
   /// A row with only a title: a link in a list. The title and help are keys (literals), looked up in the app's
