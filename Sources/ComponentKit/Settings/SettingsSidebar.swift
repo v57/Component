@@ -20,7 +20,7 @@ struct SettingsSidebar<Footer: View>: View {
     let gap: CGFloat = 10 * idiom.scale
     VStack(spacing: 0) {
       HStack(spacing: 7 * idiom.scale) {
-        KitAppIcon(size: idiom.size(20, touch: 28))
+        KitAppIcon(size: idiom.size(20, touch: 28)).accessibilityHidden(true)
         Text(verbatim: DataPlatform.appName).kitFont(.headline).lineLimit(1)
         Spacer(minLength: 0)
       }

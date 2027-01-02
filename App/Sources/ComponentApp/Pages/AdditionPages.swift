@@ -571,10 +571,12 @@ struct MenuAdditionSections: View {
         }
         .frame(height: 140)
         .contentShape(Rectangle())
-        .onTapGesture { location in
-          point = location
-          showsMenu = true
-        }
+        #if !os(tvOS)
+          .onTapGesture { location in
+            point = location
+            showsMenu = true
+          }
+        #endif
         .kitMenu(isPresented: $showsMenu, at: point) {
           Button("Upload Here", systemImage: "arrow.up.doc") { picked = "Upload Here" }.kitMenuHint("1")
           Button("Paste Paths", systemImage: "text.insert") { picked = "Paste Paths" }.kitMenuHint("2")

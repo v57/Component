@@ -111,6 +111,8 @@ KitPicture(
 - Draw what the window has, in its order, and no more: a picture is recognised by where things are.
 - `.with(.id, …)` is what comes and goes with a feature, beside its part. It keeps its room, so nothing moves.
 - `menuBar:` holds what is in the Mac's menu bar, `outside:` what is nowhere in the window.
+- `.panel(…)` is numbers on a ground of their own, `.box(…)` a field of many lines, `.composer(…)` the field under a chat.
+- A card whose features another device has is left out there.
 - A page none of these draw: `.custom { }`, a view of the app's own.
 
 The catalog has the pictures of all fifteen apps (`App/Sources/ComponentApp/Likenesses.swift`). Without `picture:` the

@@ -318,6 +318,7 @@ struct PictureNodeView: View {
 private struct PictureMoreView: View {
   let node: PictureNode
   let place: PictureSpot
+  @Environment(\.featuresModel) private var model
   @Environment(\.pictureIsHistory) private var isHistory
   @Environment(\.pictureUnit) private var unit
   @Environment(\.colorScheme) private var scheme
@@ -360,7 +361,7 @@ private struct PictureMoreView: View {
       }
       .frame(height: 20 * unit)
     case .chart(let hue): PictureChart().fill(hue.soft(0.28)).frame(height: 18 * unit)
-    case .card(let nodes, let isFilling): card(nodes, isFilling: isFilling)
+    case .card(let nodes, let isFilling): if !isAbsent(nodes) { card(nodes, isFilling: isFilling) }
     case .line(let nodes):
       PictureNodes(nodes: nodes, spacing: 5, minimum: 12, place: .bar)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -402,6 +403,17 @@ private struct PictureMoreView: View {
     case .grid(let nodes): grid(nodes)
     case .floating: EmptyView()
     default: PicturePageView(node: node)
+    }
+  }
+
+  /// Nothing but features another device has: no card either.
+  private func isAbsent(_ nodes: [PictureNode]) -> Bool {
+    guard let model, !nodes.isEmpty else { return false }
+    return nodes.allSatisfy { node in
+      switch node {
+      case .part(let id, _), .with(let id, _): model.feature(id) == nil
+      default: false
+      }
     }
   }
 

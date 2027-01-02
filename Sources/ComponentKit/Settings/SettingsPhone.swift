@@ -67,7 +67,7 @@ private struct SettingsPhoneHead: View {
 
   var body: some View {
     HStack(spacing: 10) {
-      KitAppIcon(size: 40)
+      KitAppIcon(size: 40).accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 0) {
         Text("Settings").kitFont(.largeTitle).accessibilityAddTraits(.isHeader)
         Text(verbatim: DataPlatform.appName).font(.system(size: 13)).foregroundStyle(.kitSecondary)
