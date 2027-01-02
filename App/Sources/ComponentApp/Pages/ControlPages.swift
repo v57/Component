@@ -1155,9 +1155,32 @@ struct ChoiceCardsPage: View {
   @State private var look = "Light"
   @State private var engine = Engine.postgres
   @State private var download: WorkStatus = .working(progress: 0.45)
+  @State private var level = 1
 
   var body: some View {
     CatalogPage(page: .choiceCards) {
+      SpecimenSection("A sentence each", note: "For a decision read before it is made: a row each, the picked one with a filled dot.") {
+        Specimen(
+          "Choices",
+          code: """
+            FormRow("Security level", systemImage: "lock.shield", stacked: {
+              KitChoices("Security level", selection: $level, choices: [
+                KitChoice("In-app first", help: "git never gets your sign-in", value: .inApp), …
+              ])
+            })
+            """
+        ) {
+          FormCard {
+            FormRow("Security level", help: "Safer further down, with less that works", systemImage: "lock.shield", hue: .green, stacked: {
+              KitChoices("Security level", selection: $level, choices: [
+                KitChoice("Use git", help: "Everything works as in Terminal", value: 0),
+                KitChoice("In-app first", help: "git never gets your GitHub sign-in. What only git can do uses your own keys", value: 1),
+                KitChoice("SSH only", help: "No password or token is ever sent. Servers without SSH don’t work", value: 2),
+              ])
+            })
+          }
+        }
+      }
       SpecimenSection("Pick one", note: "Picked lifts to a raised card with the half-accent ring; pressing rises half-way.") {
         Specimen(
           "Choice cards",

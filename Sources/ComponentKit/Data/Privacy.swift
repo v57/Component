@@ -311,6 +311,17 @@ extension EnvironmentValues {
   @Entry var kitComparisonApp: String = ""
 }
 
+extension View {
+  /// Names this app in comparison rows that stand outside `KitSecurityComparison`: folded away, or among other rows.
+  ///
+  /// ```swift
+  /// FormFold("Next to other apps", systemImage: "square.on.square") {
+  ///   KitComparisonRow("Your SSH key", systemImage: "key", here: "…", others: [("Tower", "…")]).kitComparison("Git")
+  /// }
+  /// ```
+  public func kitComparison(_ app: String) -> some View { environment(\.kitComparisonApp, app) }
+}
+
 #Preview("Privacy and security") {
   ScrollView {
     VStack(alignment: .leading, spacing: 18) {

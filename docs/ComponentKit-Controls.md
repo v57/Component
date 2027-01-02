@@ -94,6 +94,7 @@ VStack(alignment: .leading, spacing: KitMetrics.gutter) {
 | `.toggleStyle(.kitCheckbox)` | A checkbox; the label follows. `kitMixed(_:)` draws the checkboxes inside as mixed (a group that is partly on). |
 | `.toggleStyle(.kitChip)` | A chip. `ChipTrack(lazy:content:)` puts chips on one field track and wraps them; `lazy: true` keeps them on one line, built as they scroll in. |
 | `kitLabelsHidden()` | Hides the labels of the kit's controls and the system's inside (`.labelsHidden()` alone doesn't reach the kit's). |
+| `KitChoices(_:selection:choices:)`, `KitChoice` | A few choices that each need a sentence, a row each with a dot (Git's Security level). In a stacked `FormRow`. |
 | `ChoiceCard(isOn:content:)`, `ChoiceCardLabel` | A selectable card (engines, templates). `Binding.picks(_:)` makes a row of cards pick one value. `kitChoiceCardStyle(.tall)` for visual choices. |
 | `kitSelectedRing(_:hue:cornerRadius:)` | The ring a picked card wears, for a card of your own. |
 | `KitHuePicker(selection:hues:)` | A row of colour swatches (`KitHuePicker.tagHues` by default); a `Hue?` binding adds a "no colour" swatch. |
