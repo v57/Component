@@ -38,6 +38,7 @@ struct SettingsPhoneList<Footer: View>: View {
       .padding(EdgeInsets(top: 4, leading: 16, bottom: 24, trailing: 16))
     }
     .scrollDismissesKeyboard(.interactively)
+    .onAppear { model.pushes = true }
     .contEdgeBar(.bottom) {
       SettingsSearchField(model: model)
         .padding(EdgeInsets(top: 12, leading: 16, bottom: 8, trailing: 16))
@@ -52,6 +53,7 @@ struct SettingsPhoneList<Footer: View>: View {
 
   private func open(_ id: String) {
     model.target = nil
+    model.opened += 1
     select(id)
   }
 

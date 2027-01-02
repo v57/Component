@@ -388,7 +388,8 @@ public struct FormRow<Control: View, Field: View>: View {
       if isStacked {
         control
           .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(EdgeInsets(top: 2, leading: lead, bottom: 6, trailing: 0))
+          // On iPhone a settings row's control needs the whole width.
+          .padding(EdgeInsets(top: 2, leading: idiom == .phone && !isStandard ? 0 : lead, bottom: 6, trailing: 0))
       }
       if hasField {
         ContFilledField(

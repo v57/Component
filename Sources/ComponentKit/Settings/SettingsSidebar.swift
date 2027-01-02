@@ -221,6 +221,7 @@ struct SettingsSearchField: View {
       withKitAnimation(wasFinding && model.isFinding ? .kitFold : .kitFast) { model.search(peeks: !phone) }
     }
     .onChange(of: isFocused) { _, isFocused in model.isTyping = isFocused }
+    .onChange(of: model.opened) { if phone { isFocused = false } }
     .accessibilityElement(children: .contain)
   }
 

@@ -217,7 +217,7 @@ struct LikenessSettings: View {
   private func feature(_ part: LikenessApp.Part) -> KitFeature<AnyFeature> {
     let id = AnyFeature(rawValue: part.id), help = String(localized: "What \(part.title) is for, in a few words")
     return part.hasOptions
-      ? KitFeature(id, part.title, help: help, offHelp: help, systemImage: part.symbol, hue: part.hue) { GroupRow("An option") }
+      ? KitFeature(id, part.title, help: help, offHelp: help, systemImage: part.symbol, hue: part.hue) { GroupRow("An option") { Text("Its control").foregroundStyle(.kitSecondary) } }
       : KitFeature(id, part.title, help: help, offHelp: help, systemImage: part.symbol, hue: part.hue)
   }
 }

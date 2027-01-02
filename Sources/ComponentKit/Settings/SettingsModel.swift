@@ -43,6 +43,10 @@ enum SettingsInput {
   var isTyping = false
   /// The window is there and has given the keyboard to its panes: until then the text field shows no ring.
   var isOpen = false
+  /// On iPhone: a place comes in with a page, and is lit as long once it's there.
+  var pushes = false
+  /// Goes up as a place is opened: the iPhone's keyboard goes, and isn't back with the first page.
+  var opened = 0
   /// The results, kept while the query stays.
   private(set) var hits: [SettingsHit] = []
   var chosen: String?
@@ -139,6 +143,7 @@ enum SettingsInput {
   }
 
   func open(_ place: SettingsPlace) {
+    opened += 1
     unfoldedForPeek = nil
     if place.pane == FeaturesPaneID.id, place.row != nil, let feature = place.feature { unfold(feature) }
     unfoldedForPeek = nil
@@ -159,7 +164,7 @@ enum SettingsInput {
     target = Target(place: place, number: number)
     guard !stays else { return }
     dimming = Task {
-      await kitSleep(for: .milliseconds(900))
+      await kitSleep(for: .milliseconds(pushes ? 1400 : 900))
       guard !Task.isCancelled else { return }
       withAnimation(.easeOut(duration: 0.35).kitSlowed) { target?.isLit = false }
     }

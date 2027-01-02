@@ -224,7 +224,7 @@ struct ShellSettings: View {
           why: "The tool is downloaded from there.")
         KitPrivacyParty(
           "Apple, for iCloud", systemImage: "icloud", when: icloud ? "While iCloud is on." : "Not now: iCloud is off.",
-          why: "It keeps your servers, database connections and notes, encrypted on this Mac first."
+          why: "It keeps your servers, database connections and notes, encrypted on this device first."
         ).leads(to: "iCloud")
       }
     }
@@ -267,6 +267,7 @@ private struct TerminalSamples: View {
   let size: Int
   let hasColors: (String) -> Bool
   @Environment(\.colorScheme) private var scheme
+  @Environment(\.kitIdiom) private var idiom
 
   var body: some View {
     HStack(spacing: 8) {
@@ -296,7 +297,7 @@ private struct TerminalSamples: View {
 
   private func sample(isDark: Bool, hasColors: Bool) -> some View {
     VStack(alignment: .leading, spacing: 0) {
-      (Text("~").foregroundStyle(.green) + Text(" % npm test"))
+      (Text("~").foregroundStyle(.green) + Text(idiom == .phone && options.count > 2 ? " % test" : " % npm test"))
       HStack(spacing: 0) { mark(" PASS ", .green, hasColors); Text(" auth") }
       HStack(spacing: 0) { mark(" FAIL ", .red, hasColors); Text(" api") }
       (Text("~").foregroundStyle(.green) + Text(" % "))
@@ -305,7 +306,8 @@ private struct TerminalSamples: View {
     .lineLimit(1)
     .fixedSize()
     .padding(EdgeInsets(top: 7, leading: 9, bottom: 7, trailing: 9))
-    .frame(maxWidth: .infinity, alignment: .leading)
+    // Large text runs out of its tile rather than out of the pane.
+    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
     .foregroundStyle(isDark ? .white : .black)
     .background(isDark ? Color(white: 0.11) : .white)
     .clipShape(.rect(cornerRadius: 8))
