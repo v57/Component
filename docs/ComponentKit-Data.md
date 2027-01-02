@@ -147,9 +147,9 @@ Settings {
     SettingsPane("General", systemImage: "gearshape") {
       FormCard { FormRow("Open at Login", systemImage: "power") { Toggle("Open at Login", isOn: $opensAtLogin) } }
     }
-    SettingsPane("Languages", systemImage: "globe", section: "v57") { KitLanguagesSettings() }
+    KitLanguagesPane()
   }
-  .frame(width: 640, height: 520)
+  .kitSettingsSize()
   .componentKit()
 }
 .windowStyle(.hiddenTitleBar)
@@ -157,9 +157,12 @@ Settings {
 
 | API | What it is |
 |---|---|
-| `KitSettings(selection:window:content:footer:)` | The Settings window: a kit sidebar of panes and the selected pane. `selection` is a pane's id (its title as written unless `id:` is given). |
+| `KitSettings(selection:window:content:footer:)` | The Settings window: the app's icon and name, a search over every pane, the panes as cards, and the chosen pane. `selection` is a pane's id (its title as written unless it has one). On iPhone a first page that pushes the panes. See [Settings](Settings.md). |
+| `.kitSettingsSize()` | The size of every app's Settings window, 780 × 690. |
 | `KitSettingsWindow` | The Mac window it sits in: `.framed`, `.hiddenTitleBar` (the standard Settings window), `.titled`. iPad and iPhone ignore it. |
-| `SettingsPane(_:systemImage:hue:section:value:id:content:)` | One pane: its sidebar row (title, glyph, section, a value on iPhone) and its content. |
+| `KitFeaturesPane`, `KitFeature`, `KitPicture` | What can be turned off, as a picture of the app's window and as a list. `KitFeatures` is the store. |
+| `SettingsPane(_:systemImage:hue:section:value:id:content:controls:)` | One pane: its sidebar row (title, glyph, section, a value on iPhone), its content, and what stands at the end of its title. `.finds`, `.words` and `.shown(while:)` say what the search finds and when it is there. |
+| `FormFold`, `KitFacts`, `KitFact`, `FormRow.failed` | A card that folds, what the app only says, and what failed with Try Again. |
 | `KitLanguagesSettings()` | The Languages pane every app adds: the app's language and the languages it can download. |
 | `KitNeverContacts`, `KitPrivacyParties`, `KitPrivacyParty` | The Privacy pane: the promise that the app sends nothing to its makers, advertisers or trackers (only where true), then every party it talks to and why. |
 | `KitSecurityComparison`, `KitComparisonRow` | The Security pane's comparison with other apps of its kind. Each sentence about another app should be a fact from that app's own documentation. |

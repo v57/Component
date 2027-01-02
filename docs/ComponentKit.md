@@ -22,6 +22,7 @@ Pages by area:
 | [Containers](ComponentKit-Containers.md) | Sidebar, sections, toolbar, panes and splits, inspector, forms, sheets and other overlays, banners, toasts, empty states, tooltips, drag and drop |
 | [Status and badges](ComponentKit-Status.md) | `WorkStatus`, live icons, effects, status pills, counts, chips, progress bars, refs, avatars |
 | [Data views](ComponentKit-Data.md) | Grids, diffs and conflicts, run blocks, code blocks, the command palette, the welcome screen, Settings, secrets, QR codes, documents, meters |
+| [Settings](Settings.md) | An app's settings: features and their picture, panes, the search |
 
 ## Getting started
 
