@@ -245,3 +245,25 @@ private enum Piece: String, KitFeatureID {
     #expect(items[5].place == SettingsPlace(pane: "Features", feature: "agents"))
   }
 }
+
+@MainActor struct AboutTests {
+  @Test func theLicenseIsWholeAndFoundByItsRowsTitle() {
+    let license = KitLicense.mit("© 2026 Ada")
+    #expect(license.paragraphs.count == 3)
+    #expect(license.paragraphs[0].hasPrefix("Permission is hereby granted, free of charge"))
+    #expect(!license.paragraphs.contains { $0.contains("\n") || $0.contains("  ") })
+    let find = LicenseCard.find(license)
+    #expect(find.title.string == "MIT license")
+    #expect(find.title.sourceText == LicenseCard.title(license).sourceText)
+    #expect(find == LicenseCard.find(license))
+  }
+
+  /// The panes are a preference that comes back as state: a text that never equals itself would never settle.
+  @Test func textsWithValuesInThemEqualThemselves() {
+    func text(_ name: String, _ count: Int) -> KitString { KitString("\(name) has \(count)") }
+    #expect(text("Shell", 2) == text("Shell", 2))
+    #expect(text("Shell", 2) != text("Shell", 3))
+    #expect(text("Shell", 2) != KitString(verbatim: "Shell has 2"))
+    #expect(KitString("Shell") == KitString("Shell") && KitString("Shell") != KitString("Git"))
+  }
+}

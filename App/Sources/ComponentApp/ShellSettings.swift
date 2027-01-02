@@ -50,7 +50,7 @@ struct ShellSettings: View {
       KitFeaturesPane(features) { list } picture: { Likenesses.shell }
       terminal
       privacy
-      SampleAboutPane(name: "Shell", version: "1.0")
+      SampleAboutPane(version: "1.0")
       KitInterfacePane()
       SettingsPane("iCloud", systemImage: "icloud", hue: .blue, section: "v57", value: icloud ? "On" : "Off") { icloudCards }
         .words("sync data")

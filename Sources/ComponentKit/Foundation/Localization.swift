@@ -30,6 +30,21 @@ struct KitString: Equatable, @unchecked Sendable {
   enum Storage: Equatable {
     case key(LocalizedStringKey)
     case verbatim(String)
+
+    /// Two keys with values in them (`"\(name) license"`) are never equal to SwiftUI, even with the same values: those
+    /// are compared as what they say, so that what observes a text (the settings' panes) settles.
+    static func == (first: Storage, second: Storage) -> Bool {
+      switch (first, second) {
+      case (.verbatim(let first), .verbatim(let second)): return first == second
+      case (.key(let first), .key(let second)):
+        if first == second { return true }
+        guard let one = KitString.parts(of: first), let other = KitString.parts(of: second), one.key == other.key,
+          !one.arguments.isEmpty
+        else { return false }
+        return one.arguments.map(KitString.describe) == other.arguments.map(KitString.describe)
+      default: return false
+      }
+    }
   }
 
   var storage: Storage

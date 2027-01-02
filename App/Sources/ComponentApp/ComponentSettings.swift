@@ -58,7 +58,7 @@ struct ComponentSettings: View {
         Likenesses.component
       }
       general
-      SampleAboutPane(name: "Component", version: "0.1")
+      SampleAboutPane(version: "0.1")
       KitLanguagesPane()
       KitInterfacePane(isShared: false)
     }
@@ -95,19 +95,11 @@ struct ComponentSettings: View {
 
 /// About, as UpdateKit has it for every app: the icon, the version, updates and the license.
 struct SampleAboutPane: View {
-  let name: String
   let version: String
   @State private var updates = false
 
   var body: some View {
-    SettingsPane("About", systemImage: "info.circle") {
-      VStack(spacing: 4) {
-        KitAppIcon(size: 72).padding(.bottom, 6)
-        Text(name).kitFont(.title2)
-        Text("Version \(version)").kitFont(.callout).foregroundStyle(.kitSecondary)
-      }
-      .frame(maxWidth: .infinity)
-      .padding(.vertical, 8)
+    KitAboutPane(version: version, license: .mit("© 2026 Dmitry Kozlov")) {
       FormCard(
         "Updates", footer: "When on, once a day from github.com. It sees your IP address and nothing else about you."
       ) {
@@ -118,16 +110,9 @@ struct SampleAboutPane: View {
           Button("Check Now") {}.buttonStyle(.kit)
         }
       }
-      FormCard("License") {
-        FormRow("MIT license", help: "© 2026 Dmitry Kozlov", systemImage: "doc.text", hue: .gray) {
-          Button("Read") {}.buttonStyle(.kit)
-        }
-      }
     }
-    .words("version update license")
     .finds(
       KitFind("Check for updates automatically", words: "new version upgrade github", group: "Updates", systemImage: "arrow.down.to.line", hue: .blue),
-      KitFind("New versions", words: "check for updates upgrade", group: "Updates", systemImage: "arrow.clockwise", hue: .blue),
-      KitFind("MIT license", words: "open source copyright", group: "License", systemImage: "doc.text"))
+      KitFind("New versions", words: "check for updates upgrade", group: "Updates", systemImage: "arrow.clockwise", hue: .blue))
   }
 }

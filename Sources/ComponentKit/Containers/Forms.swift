@@ -18,6 +18,7 @@ import SwiftUI
 public struct FormCard<Content: View>: View {
   var title: KitString?
   var footer: KitString?
+  private var note: KitString?
   @ViewBuilder var content: Content
   /// In the settings, a row without an icon stands under the names of those that have one.
   @State private var hasTiles = false
@@ -43,12 +44,31 @@ public struct FormCard<Content: View>: View {
     self.content = content()
   }
 
+  /// A word over the card's end, beside its title: what the controls under it say ("Can sign in" over a column of
+  /// switches). `nil` is nothing.
+  public func note(_ note: LocalizedStringKey?) -> Self {
+    var card = self
+    card.note = KitString(note)
+    return card
+  }
+
   public var body: some View {
     let isSettings = look == .settings
     let radius = isSettings ? SettingsMetrics.cardRadius(idiom) : ContMetrics.cardRadius(idiom)
     VStack(alignment: .leading, spacing: isSettings ? 0 : 8) {
       if let title {
-        FormHeading(title: title)
+        if let note {
+          HStack(alignment: .firstTextBaseline, spacing: 12) {
+            FormHeading(title: title)
+            Spacer(minLength: 0)
+            Text(note)
+              .kitFont(.caption)
+              .foregroundStyle(isSettings ? AnyShapeStyle(KitColor.settingsHelp) : AnyShapeStyle(.kitSecondary))
+              .padding(.trailing, 12)
+          }
+        } else {
+          FormHeading(title: title)
+        }
       }
       VStack(alignment: .leading, spacing: 0) { content }
         .environment(\.formIndentsRows, isSettings && hasTiles)

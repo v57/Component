@@ -15,7 +15,7 @@ Settings {
     SettingsPane("Terminal", systemImage: "terminal") { TerminalSettings() }   // the app's own panes
     KitLanguagesPane()                                              // those every v57 app has
     KitInterfacePane()
-    SettingsPane("About", systemImage: "info.circle", section: "v57") { AboutSettings() }
+    KitAboutPane(license: .mit("© 2026 Dmitry Kozlov"))
   }
   .kitSettingsSize()
   .componentKit(accent: .orange)
@@ -138,6 +138,7 @@ SettingsPane("Editor", systemImage: "character.cursor.ibeam", hue: .blue) {
 | `FormFold("Advanced", systemImage: …) { rows }` | A card that folds, for what is set rarely or read once. |
 | `KitFacts("Title") { KitFact("…", "…", systemImage: …) }` | What the app only says: no switch, a plain glyph. `leadsTo: "iCloud"` is a quiet link to that pane. |
 | `FormRow(…).failed("Couldn’t download it.", why: "This Mac isn’t online.") { retry() }` | What failed, why, and Try Again, in the row that started it. `nil` is nothing. |
+| `FormCard(…).note("Can sign in")` | A word over the card's end, for what the column of switches under it says. |
 | `KitPrivacyParties("Shell") { KitPrivacyParty(…) }` | Who the app talks to, for the Privacy pane. |
 
 ## The search
