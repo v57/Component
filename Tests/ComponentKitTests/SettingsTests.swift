@@ -187,6 +187,25 @@ private enum Piece: String, KitFeatureID {
     #expect(store.isOn(.recent))
   }
 
+  @Test func whatWouldEndWithItIsAskedAboutFirst() {
+    var turnsOff: (() -> Void)?
+    func update(isBusy: Bool) {
+      let feature = KitFeature(Piece.sessions, "Sessions", help: "Open terminals", systemImage: "terminal")
+        .asksToTurnOff(while: isBusy) { turnsOff = $0 }
+      model.update([feature.info], switches: store) { nil }
+    }
+    update(isBusy: true)
+    model.press("sessions")
+    #expect(store.isOn(.sessions) && turnsOff != nil)
+    turnsOff?()
+    #expect(!store.isOn(.sessions))
+    model.press("sessions")
+    #expect(store.isOn(.sessions))
+    update(isBusy: false)
+    model.press("sessions")
+    #expect(!store.isOn(.sessions))
+  }
+
   @Test func saysWhatWentAndCameWithIt() {
     model.press("sessions")
     #expect(model.says(model.feature("sessions")!).string == "Off, with History. The list is gone.")

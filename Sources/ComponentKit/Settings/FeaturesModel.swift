@@ -120,8 +120,8 @@ extension Animation {
   /// Turns it on or off; `including` what it needs ("Turn On Both").
   func turn(_ id: String, _ isOn: Bool, including needs: Bool = false) {
     guard let feature = byID[id] else { return }
-    if isOn, let asks = feature.asks {
-      asks { [weak self] in self?.set(id, true, including: needs) }
+    if let asks = isOn ? feature.asks : feature.asksOff {
+      asks { [weak self] in self?.set(id, isOn, including: needs) }
     } else {
       set(id, isOn, including: needs)
     }

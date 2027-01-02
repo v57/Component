@@ -85,6 +85,7 @@ KitFeaturesPane(.shared) {
 | `.pane("Agents")` | The feature's settings are a pane of their own: the row says "Settings ›". |
 | `.note("Uses tmux until the tool is installed", .different, button: "Install…") { … }` | A line under it while it is on. `.needed` and `.failed` want attention: a dot in the sidebar and the picture. `.working` is under way. |
 | `.asksToTurnOn { turnOn in … }` | Something has to be asked first (a permission, a download); call `turnOn()` after it. |
+| `.asksToTurnOff(while: hasOpenConnections) { turnOff in … }` | Something open ends with it (a connection, a run): say so first, and call `turnOff()` after it. |
 | `.only(on: .mac)` | There on those devices only. |
 
 The rest is the kit's: "8 of 9" in the sidebar, Needs and Turn On Both, Undo in the row that was switched, Restore

@@ -117,6 +117,18 @@ public struct KitFeature<ID: KitFeatureID> {
     with { $0.asks = ask }
   }
 
+  /// It asks before it goes off, while something open would end with it (connections, a run): `ask` gets what turns it
+  /// off, and calls it or doesn't. With `while` false it goes off at once.
+  ///
+  /// ```swift
+  /// .asksToTurnOff(while: model.hasOpenConnections) { turnOff in confirmation = Confirmation(run: turnOff) }
+  /// ```
+  public func asksToTurnOff(
+    while isBusy: Bool = true, _ ask: @escaping @MainActor (_ turnOff: @escaping @MainActor () -> Void) -> Void
+  ) -> Self {
+    with { $0.asksOff = isBusy ? ask : nil }
+  }
+
   /// There only on these: `.only(on: .mac)`, `.only(on: .phone, .pad)`.
   public func only(on idioms: KitIdiom...) -> Self { with { $0.idioms = Set(idioms) } }
 
@@ -184,6 +196,7 @@ struct FeatureInfo: Identifiable {
   var words: KitString?
   var finds: [KitFind] = []
   var asks: (@MainActor (@escaping @MainActor () -> Void) -> Void)?
+  var asksOff: (@MainActor (@escaping @MainActor () -> Void) -> Void)?
   var idioms: Set<KitIdiom>?
 
   /// Whether pressing it shows more than its switch.
