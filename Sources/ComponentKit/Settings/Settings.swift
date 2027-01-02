@@ -37,6 +37,8 @@ public struct KitSettings<Content: View, Footer: View>: View {
   var footer: Footer
   var done: (() -> Void)?
   var finds: String?
+  var startsOnPane = false
+  @State private var hasStarted = false
   @State private var panes: [SettingsPaneInfo] = []
   @State private var showsPane = false
   @State private var model = SettingsModel()
@@ -88,6 +90,19 @@ public struct KitSettings<Content: View, Footer: View>: View {
     return settings
   }
 
+  /// On iPhone, opens on the selected pane instead of on the list of panes, which is then one step back: for a button
+  /// elsewhere in the app that leads to one of them ("Connect to a Server…"). On the Mac and iPad nothing: they always
+  /// show the selected pane.
+  ///
+  /// ```swift
+  /// NavigationStack { KitSettings(selection: $pane) { … }.done { dismiss() }.opensPane(leadsToPane) }
+  /// ```
+  public func opensPane(_ isOn: Bool = true) -> Self {
+    var settings = self
+    settings.startsOnPane = isOn
+    return settings
+  }
+
   /// The selected pane, or the first one when the selection names none that is there.
   private var current: SettingsPaneInfo? {
     let there = panes.filter(\.isThere)
@@ -114,6 +129,10 @@ public struct KitSettings<Content: View, Footer: View>: View {
       MainActor.assumeIsolated {
         panes = value
         model.panes = value
+        if startsOnPane, !hasStarted, !value.isEmpty, idiom == .phone {
+          hasStarted = true
+          showsPane = true
+        }
       }
     }
     .modifier(SettingsDress(model: model))

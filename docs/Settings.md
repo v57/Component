@@ -36,6 +36,9 @@ app's icon over "Settings", with a Done button; without it the screen around the
 }
 ```
 
+A button elsewhere in the app that leads to one pane sets `selection` and opens the settings; on iPhone add
+`.opensPane()`, or they open on the list of panes.
+
 Settings are blue in every app, whatever its accent.
 
 ## Features
