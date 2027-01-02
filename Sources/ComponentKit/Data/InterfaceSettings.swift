@@ -31,7 +31,10 @@ public struct KitInterfaceSettings: View {
         Group {
           FormRow("Sound pack", stacked: { packs })
           FormRow("What you hear", help: heard, stacked: {
+            // As wide as the card: by its own width it ran out of a narrow one (a sheet on iPhone).
             KitSegmented(selection: $interface.soundAmount, options: Self.amounts)
+              .kitSegmentedStyle(.wide)
+              .minimumScaleFactor(0.8)
               .onChange(of: interface.soundAmount) { _, amount in KitSound.play(amount.example) }
           })
           FormRow("Volume", value: "\(volume)", stacked: {
