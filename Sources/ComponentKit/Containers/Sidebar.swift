@@ -1158,6 +1158,17 @@ private struct ContShowSidebarItem: ToolbarContent {
 
 // MARK: - Bottom bar
 
+/// What a view builder makes of an `if` without an `else`.
+private protocol ContMaybe {
+  var isNone: Bool { get }
+}
+
+extension Optional: ContMaybe {
+  fileprivate var isNone: Bool {
+    if case .none = self { true } else { false }
+  }
+}
+
 /// The sidebar's bar, a bottom safe-area inset the rows scroll on under: the square search button leads; the actions and the sidebar toggle share
 /// one card at the end. While searching, the search line (the controls' `SidebarSearchButton`) takes the whole bar.
 struct ContSidebarBar<Actions: View>: View {
@@ -1171,6 +1182,9 @@ struct ContSidebarBar<Actions: View>: View {
   @ViewBuilder let actions: Actions
   @State private var ownSearching = false
   @Environment(\.kitIdiom) private var idiom
+
+  /// No actions, or a lone `if` that is off: its card would be an empty sliver.
+  private var hasNoActions: Bool { Actions.self == EmptyView.self || (actions as? any ContMaybe)?.isNone == true }
 
   var body: some View {
     let searching = isSearching ?? $ownSearching
@@ -1192,7 +1206,7 @@ struct ContSidebarBar<Actions: View>: View {
             .transition(.opacity)
         }
         Spacer(minLength: 0)
-        if Actions.self != EmptyView.self || toggle != nil {
+        if !hasNoActions || toggle != nil {
           ContBarCard(labeled: labeled) {
             HStack(spacing: 2) {
               actions
