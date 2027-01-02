@@ -700,35 +700,15 @@ struct MarkdownText: View {
 // MARK: - Settings and welcome
 
 struct SettingsScenarioPage: View {
-  @State private var pane = "General"
-
   var body: some View {
     ScenarioPage(
-      page: .settingsApp, height: 560,
-      note: "Every pane is form cards; Languages, Updates, iCloud and About are the shared panes every v57 app lists under “v57”.",
-      code: """
-        Settings {
-          KitSettings(selection: $pane) {
-            SettingsPane("General", systemImage: "gearshape") {
-              FormCard {
-                FormRow("Show the welcome window", help: "When the app opens with nothing", systemImage: "macwindow") {
-                  Toggle("Show the welcome window", isOn: $showWelcome).labelsHidden()
-                }
-              }
-            }
-            SettingsPane("Editor", systemImage: "character.cursor.ibeam", hue: .orange) {
-              FormCard("Text") { FormRow("Font size", systemImage: "textformat.size") { KitStepper(value: $size, in: 9...24, unit: "pt") } }
-            }
-            SettingsPane("Languages", systemImage: "globe", hue: .green, section: "v57") { KitLanguagesSettings() }
-            SettingsPane("Updates", systemImage: "arrow.down.circle", hue: .blue, section: "v57") { UpdatesSettings() }
-            SettingsPane("iCloud", systemImage: "icloud", hue: .teal, section: "v57") { VaultSettings() }
-            SettingsPane("About", systemImage: "info", section: "v57") { AboutSettings() }
-          }
-          .componentKit(accent: .orange)
-        }
-        """
+      page: .settingsApp, height: 690, minWidth: 780,
+      note: "An app's whole settings: its features, its own pane, and the panes every v57 app lists under “Every v57 app”.",
+      code: ShellSettings.code
     ) {
-      SampleSettings(selection: $pane)
+      ShellSettingsFrame(state: .picture)
+    } panes: {
+      EmptyView()
     }
   }
 }

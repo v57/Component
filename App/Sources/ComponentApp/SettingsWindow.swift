@@ -2,16 +2,34 @@ import ComponentKit
 import SwiftUI
 
 #if os(macOS)
-  /// The catalog's own Settings window (⌘,): the sample panes in the setup every Mac app's Settings uses, a
-  /// `Settings` scene with `.windowStyle(.hiddenTitleBar)` and `KitSettings(window: .hiddenTitleBar)`. DEBUG launch
-  /// arguments: `--open-settings` opens it at launch; `--settings-window titled|framed|hidden` lays the panes out
-  /// for another window, to compare.
+  /// The catalog's own Settings window (⌘,), in the setup every Mac app's Settings uses: a `Settings` scene with
+  /// `.windowStyle(.hiddenTitleBar)` and `KitSettings(window: .hiddenTitleBar)`. DEBUG launch arguments:
+  /// `--open-settings` opens it at launch; `--settings-window titled|framed|hidden` lays the panes out for another
+  /// window, to compare; `--settings-sample shell` shows Shell's example, `--settings-pane <id>` a pane, and
+  /// `--settings-off a,b` turns those features of the example off. `-KitSettingsScript "…"` (ComponentKit's
+  /// SettingsScript.swift) presses its controls.
   struct CatalogSettingsWindow: View {
-    @State private var pane = "General"
+    @State private var pane = Self.argument("--settings-pane") ?? "Features"
+    @State private var shell = KitFeatures<ShellFeature>.sample(
+      off: (Self.argument("--settings-off") ?? "").split(separator: ",").compactMap { ShellFeature(rawValue: String($0)) })
 
     var body: some View {
-      SampleSettings(selection: $pane, window: Self.window)
-        .frame(width: 640, height: 480)
+      Group {
+        if Self.argument("--settings-sample") == "shell" {
+          ShellSettings(
+            selection: $pane, features: shell, window: Self.window,
+            tool: Self.argument("--settings-tool") == "failed" ? .failed : .missing)
+        } else {
+          ComponentSettings(selection: $pane, window: Self.window)
+        }
+      }
+      .kitSettingsSize()
+    }
+
+    private static func argument(_ name: String) -> String? {
+      let arguments = ProcessInfo.processInfo.arguments
+      guard let index = arguments.firstIndex(of: name), index + 1 < arguments.count else { return nil }
+      return arguments[index + 1]
     }
 
     static var window: KitSettingsWindow {

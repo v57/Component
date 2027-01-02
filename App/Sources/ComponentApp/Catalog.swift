@@ -254,7 +254,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable, Sendable {
     case .databaseApp: String(localized: "Browse a table, edit it, review the changes")
     case .shellApp: String(localized: "Quick actions over a project's runs")
     case .markdownApp: String(localized: "Notes with Edit and Read")
-    case .settingsApp: String(localized: "An app's settings, from kit pieces only")
+    case .settingsApp: String(localized: "An app's whole settings, from kit pieces only")
     case .welcomeApp: String(localized: "An app's main screen with nothing open")
     case .longList: String(localized: "500 repository cards from one ForEach")
     case .longSection: String(localized: "5,000 rows streamed into one section")
@@ -347,7 +347,7 @@ struct CatalogSidebar: View {
     @Bindable var model = model
     KitSidebar(selection: $model.page, searchText: $search, searchPrompt: "Find a component", columnVisibility: columns) {
       ForEach(Area.allCases) { area in
-        let pages = area.pages.filter(matches)
+        let pages = area.pages.filter { CatalogFeature.shows($0) && matches($0) }
         if !pages.isEmpty {
           KitSection(
             area.title, meta: String(localized: "\(pages.count) pages"),

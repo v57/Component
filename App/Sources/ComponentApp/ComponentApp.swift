@@ -41,6 +41,7 @@ public struct ComponentApp: App {
     // The standard Settings window of a v57 app: the kit clears the title bar (`KitSettings(window: .hiddenTitleBar)`).
     Settings {
       CatalogSettingsWindow()
+        .environment(model)
         .kitColorScheme(model.appearance.colorScheme)
         .componentKit(accent: model.accent.color)
     }
