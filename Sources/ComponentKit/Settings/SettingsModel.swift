@@ -16,7 +16,7 @@ enum SettingsMetrics {
 enum SettingsInput {
   @MainActor static var isFromKeyboard: Bool {
     #if os(macOS)
-      NSApp?.currentEvent?.type == .keyDown
+      NSApp?.currentEvent?.type == .keyDown || NSApp?.currentEvent?.type == .keyUp
     #else
       false
     #endif

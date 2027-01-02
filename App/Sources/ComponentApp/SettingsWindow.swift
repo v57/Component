@@ -1,5 +1,8 @@
 import ComponentKit
 import SwiftUI
+#if os(macOS)
+  import AppKit
+#endif
 
 #if os(macOS)
   /// The catalog's own Settings window (⌘,), in the setup every Mac app's Settings uses: a `Settings` scene with
@@ -54,6 +57,12 @@ import SwiftUI
         guard ProcessInfo.processInfo.arguments.contains("--open-settings") else { return }
         try? await Task.sleep(for: .milliseconds(300))
         openSettings()
+        #if DEBUG
+          try? await Task.sleep(for: .milliseconds(500))
+          if let window = NSApp.windows.first(where: { $0.isVisible && $0.title.hasSuffix("Settings") }) {
+            await InputTest.run(in: window)
+          }
+        #endif
       }
     }
   }

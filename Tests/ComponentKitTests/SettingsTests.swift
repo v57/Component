@@ -156,6 +156,29 @@ private enum Piece: String, KitFeatureID {
     model.update(features.map(\.info), switches: store) { nil }
   }
 
+  /// Edit › Undo and Redo go through the window's undo manager, one step at a time, as often as the switches can.
+  @Test func menuUndo() async throws {
+    let manager = UndoManager(), steps = FeaturesUndoSteps()
+    func settle() async { for _ in 0..<20 { await Task.yield() } }
+    model.turn("recent", false)
+    steps.renew(model, in: manager)
+    model.turn("history", false)
+    steps.renew(model, in: manager)
+    #expect(manager.canUndo && !manager.canRedo)
+    manager.undo()
+    await settle()
+    #expect(store.isOn(.history) && !store.isOn(.recent) && manager.canUndo && manager.canRedo)
+    manager.undo()
+    await settle()
+    #expect(store.isOn(.recent) && !manager.canUndo && manager.canRedo)
+    manager.redo()
+    await settle()
+    #expect(!store.isOn(.recent) && store.isOn(.history) && manager.canUndo && manager.canRedo)
+    manager.redo()
+    await settle()
+    #expect(!store.isOn(.history) && !manager.canRedo)
+  }
+
   @Test func aPressTurnsOffAndOnWhatItIsOn() {
     model.press("recent")
     #expect(!store.isOn(.recent))

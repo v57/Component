@@ -97,6 +97,9 @@ private struct FeaturesControls: View {
       }
     }
     .background { if idiom != .phone { keys } }
+    #if canImport(Darwin)
+      .modifier(FeaturesMenuUndo(model: model))
+    #endif
   }
 
   private var shown: Binding<FeaturesView> {
@@ -111,7 +114,8 @@ private struct FeaturesControls: View {
     }
   }
 
-  /// ⌘1 and ⌘2, ⌘Z and ⇧⌘Z while the settings have the keyboard.
+  /// ⌘1 and ⌘2, ⌘Z and ⇧⌘Z while the settings have the keyboard. Where the app has an Edit menu, its Undo and Redo take
+  /// the last two first: `FeaturesMenuUndo` is what they find.
   private var keys: some View {
     Group {
       if model.picture != nil {
@@ -128,6 +132,69 @@ private struct FeaturesControls: View {
     .accessibilityHidden(true)
   }
 }
+
+#if canImport(Darwin)
+  /// Gives the window's undo manager the features' last step, so Edit › Undo and Redo (⌘Z, ⇧⌘Z) take it back. The
+  /// switches keep their own steps; the manager only ever has one to undo and one to redo, renewed after each.
+  private struct FeaturesMenuUndo: ViewModifier {
+    let model: FeaturesModel
+    @State private var steps = FeaturesUndoSteps()
+    @Environment(\.undoManager) private var manager
+
+    func body(content: Content) -> some View {
+      content
+        .onChange(of: [model.switches.canUndo, model.switches.canRedo], initial: true) { steps.renew(model, in: manager) }
+        .onDisappear { manager?.removeAllActions(withTarget: steps) }
+    }
+  }
+
+  @MainActor final class FeaturesUndoSteps {
+    private var isSilent = false
+
+    func renew(_ model: FeaturesModel, in manager: UndoManager?) {
+      guard let manager, !manager.isUndoing, !manager.isRedoing else { return }
+      manager.removeAllActions(withTarget: self)
+      // Each step is a group of its own; the manager puts what one event registers into one.
+      guard manager.groupingLevel == 0 else {
+        Task { renew(model, in: manager) }
+        return
+      }
+      let groups = manager.groupsByEvent
+      manager.groupsByEvent = false
+      defer { manager.groupsByEvent = groups }
+      if model.switches.canUndo { add({ $0.undo() }, model, to: manager) }
+      if model.switches.canRedo {
+        // Undone without doing anything, a step is the manager's to redo.
+        add({ $0.redo() }, model, to: manager)
+        isSilent = true
+        manager.undo()
+        isSilent = false
+      }
+    }
+
+    private func add(_ step: @escaping @MainActor (FeaturesModel) -> Void, _ model: FeaturesModel, to manager: UndoManager) {
+      manager.beginUndoGrouping()
+      register(step, model, in: manager)
+      manager.endUndoGrouping()
+    }
+
+    private func register(
+      _ step: @escaping @MainActor (FeaturesModel) -> Void, _ model: FeaturesModel, in manager: UndoManager
+    ) {
+      manager.registerUndo(withTarget: self) { [weak manager] steps in
+        MainActor.assumeIsolated {
+          guard let manager else { return }
+          if steps.isSilent {
+            steps.register(step, model, in: manager)
+          } else {
+            step(model)
+            Task { steps.renew(model, in: manager) }
+          }
+        }
+      }
+    }
+  }
+#endif
 
 // MARK: - Content
 
