@@ -613,7 +613,8 @@ private struct SettingsPage<Content: View, Controls: View>: View {
       Text(info.title).kitFont(.title2).lineLimit(1).accessibilityAddTraits(.isHeader).layoutPriority(2)
       Spacer(minLength: 12)
       controls.layoutPriority(1)
-      if let done = model?.done { Button("Done", action: done).buttonStyle(.kitPrimary) }
+      // Never the one cut off: the controls have a shorter form for a narrow title row.
+      if let done = model?.done { Button("Done", action: done).buttonStyle(.kitPrimary).fixedSize() }
     }
     .padding(.leading, SettingsMetrics.side(idiom) + 12 * idiom.scale)
     .padding(.trailing, SettingsMetrics.side(idiom))
