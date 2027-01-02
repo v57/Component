@@ -248,8 +248,9 @@ struct FeatureMarksKey: PreferenceKey {
 extension EnvironmentValues {
   /// Between the picture and the list: the marks are drawn over both, so their own places are empty.
   @Entry var featuresMix: Bool = false
-  /// How much of a row's help is there: under a name on its way it comes only once the name does.
-  @Entry var featuresHelp: Double = 1
+  /// A row's help is there: under a name on its way it comes only once the name does. Changes once on the way, not in
+  /// every frame, as the whole list hears of it.
+  @Entry var showsFeatureHelp: Bool = true
 }
 
 extension View {

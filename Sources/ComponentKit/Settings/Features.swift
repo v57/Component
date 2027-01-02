@@ -170,6 +170,8 @@ public final class KitFeatures<ID: KitFeatureID> {
   private func persist() {
     defaults.set(choices.filter { !$0.value }.keys.sorted(), forKey: offKey)
     let on = choices.filter(\.value).keys.sorted()
+    // A write is dear (everyone who hears of the defaults reads them again): not one that changes nothing.
+    guard on != defaults.stringArray(forKey: onKey) ?? [] else { return }
     if on.isEmpty { defaults.removeObject(forKey: onKey) } else { defaults.set(on, forKey: onKey) }
   }
 }

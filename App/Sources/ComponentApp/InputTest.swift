@@ -41,7 +41,11 @@
             try? await Task.sleep(for: .milliseconds(60))
             mouse(.leftMouseUp, at: point, in: window)
           }
-        case "redo": NSApp.mainMenu?.items.first { $0.title == "Edit" }?.submenu?.performActionForItem(at: 1)
+        case "redo":
+          let menu = NSApp.mainMenu?.items.first { $0.title == "Edit" }?.submenu
+          menu?.update()
+          print("\(menu?.items[1].title ?? "no item"), enabled: \(menu?.items[1].isEnabled ?? false), the window can redo: \(window.undoManager?.canRedo ?? false)")
+          menu?.performActionForItem(at: 1)
         case "wait": try? await Task.sleep(for: .seconds(words.count > 1 ? Double(words[1]) ?? 1 : 1))
         default: break
         }

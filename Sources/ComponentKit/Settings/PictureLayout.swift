@@ -13,6 +13,24 @@ struct PictureFlex: Layout {
   /// Stands at its end when nothing takes what is left.
   var minimum: CGFloat = 0
 
+  /// What was worked out for a room: a picture is flexes in flexes, and each asks its children more than once.
+  struct Cache {
+    struct Room: Hashable { var main: CGFloat?, cross: CGFloat? }
+    var lengths: [Room: [CGFloat]] = [:]
+    var sizes: [Room: CGSize] = [:]
+  }
+
+  func makeCache(subviews: Subviews) -> Cache { Cache() }
+  func updateCache(_ cache: inout Cache, subviews: Subviews) { cache = Cache() }
+
+  private func lengths(_ subviews: Subviews, main: CGFloat?, cross: CGFloat?, cache: inout Cache) -> [CGFloat] {
+    let room = Cache.Room(main: main, cross: cross)
+    if let known = cache.lengths[room] { return known }
+    let lengths = lengths(subviews, main: main, cross: cross)
+    cache.lengths[room] = lengths
+    return lengths
+  }
+
   private func finite(_ value: CGFloat?) -> CGFloat? { value.flatMap { $0.isFinite ? $0 : nil } }
   private func main(_ size: CGSize) -> CGFloat { axis == .horizontal ? size.width : size.height }
   private func across(_ size: CGSize) -> CGFloat { axis == .horizontal ? size.height : size.width }
@@ -56,11 +74,19 @@ struct PictureFlex: Layout {
     return lengths
   }
 
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
     let width = finite(proposal.width), height = finite(proposal.height)
     let room = axis == .horizontal ? width : height
     let crossRoom = axis == .horizontal ? height : width
-    let lengths = lengths(subviews, main: room, cross: crossRoom)
+    let key = Cache.Room(main: width, cross: height)
+    if let known = cache.sizes[key] { return known }
+    let size = size(room, crossRoom, subviews, &cache)
+    cache.sizes[key] = size
+    return size
+  }
+
+  private func size(_ room: CGFloat?, _ crossRoom: CGFloat?, _ subviews: Subviews, _ cache: inout Cache) -> CGSize {
+    let lengths = lengths(subviews, main: room, cross: crossRoom, cache: &cache)
     let sum = lengths.reduce(0, +) + spacing * CGFloat(max(0, subviews.count - 1))
     let takes = spreads || subviews.contains { $0[PictureGrowKey.self] || (axis == .horizontal && $0[PictureShareKey.self] != nil) }
     let main = takes ? room ?? sum : axis == .vertical ? min(sum, room ?? sum) : sum
@@ -72,9 +98,9 @@ struct PictureFlex: Layout {
     return axis == .horizontal ? CGSize(width: main, height: cross) : CGSize(width: cross, height: main)
   }
 
-  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
     let room = main(bounds.size), crossRoom = across(bounds.size)
-    let lengths = lengths(subviews, main: room, cross: crossRoom)
+    let lengths = lengths(subviews, main: room, cross: crossRoom, cache: &cache)
     let left = room - lengths.reduce(0, +) - spacing * CGFloat(max(0, subviews.count - 1))
     let gap = spacing + (spreads && subviews.count > 1 ? max(0, left) / CGFloat(subviews.count - 1) : 0)
     var at: CGFloat = 0
@@ -103,11 +129,11 @@ struct PictureShrinkKey: LayoutValueKey { static let defaultValue = false }
 struct PictureWindowLayout: Layout {
   var minimum: CGFloat
 
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
     proposal.replacingUnspecifiedDimensions(by: CGSize(width: 520, height: 400))
   }
 
-  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
     guard let page = subviews.last else { return }
     var width: CGFloat = 0
     if subviews.count > 1 {
@@ -129,12 +155,12 @@ struct SettingsFoldLayout: Layout {
     set { fraction = newValue }
   }
 
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
     let size = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) ?? .zero
     return CGSize(width: proposal.width ?? size.width, height: size.height * max(0, fraction))
   }
 
-  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
     subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
   }
 }

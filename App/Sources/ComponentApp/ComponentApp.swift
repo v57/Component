@@ -42,6 +42,7 @@ public struct ComponentApp: App {
     Settings {
       CatalogSettingsWindow()
         .environment(model)
+        .environment(\.kitIncreaseContrast, model.increaseContrast)
         .kitColorScheme(model.appearance.colorScheme)
         .componentKit(accent: model.accent.color)
     }

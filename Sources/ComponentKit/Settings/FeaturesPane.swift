@@ -1,5 +1,9 @@
 import SwiftUI
 
+#if os(macOS)
+  import AppKit
+#endif
+
 /// The Features pane: every part of the app that can be turned off, as a picture of the app's own window and as a list.
 /// The first pane of an app's settings; the sidebar counts what is on.
 ///
@@ -97,8 +101,8 @@ private struct FeaturesControls: View {
       }
     }
     .background { if idiom != .phone { keys } }
-    #if canImport(Darwin)
-      .modifier(FeaturesMenuUndo(model: model))
+    #if os(macOS)
+      .background { FeaturesMenuUndo(model: model, canUndo: model.switches.canUndo, canRedo: model.switches.canRedo) }
     #endif
   }
 
@@ -133,18 +137,40 @@ private struct FeaturesControls: View {
   }
 }
 
-#if canImport(Darwin)
+#if os(macOS)
   /// Gives the window's undo manager the features' last step, so Edit › Undo and Redo (⌘Z, ⇧⌘Z) take it back. The
   /// switches keep their own steps; the manager only ever has one to undo and one to redo, renewed after each.
-  private struct FeaturesMenuUndo: ViewModifier {
+  private struct FeaturesMenuUndo: NSViewRepresentable {
     let model: FeaturesModel
-    @State private var steps = FeaturesUndoSteps()
-    @Environment(\.undoManager) private var manager
+    let canUndo: Bool
+    let canRedo: Bool
 
-    func body(content: Content) -> some View {
-      content
-        .onChange(of: [model.switches.canUndo, model.switches.canRedo], initial: true) { steps.renew(model, in: manager) }
-        .onDisappear { manager?.removeAllActions(withTarget: steps) }
+    func makeNSView(context: Context) -> Reader { Reader() }
+
+    func updateNSView(_ view: Reader, context: Context) {
+      let isNew = view.model !== model || view.can != [canUndo, canRedo]
+      (view.model, view.can) = (model, [canUndo, canRedo])
+      if isNew { view.renew() }
+    }
+
+    static func dismantleNSView(_ view: Reader, coordinator: ()) { view.manager?.removeAllActions(withTarget: view.steps) }
+
+    final class Reader: NSView {
+      let steps = FeaturesUndoSteps()
+      var model: FeaturesModel?
+      var can: [Bool] = []
+      weak var manager: UndoManager?
+
+      override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        renew()
+      }
+
+      func renew() {
+        if manager !== window?.undoManager { manager?.removeAllActions(withTarget: steps) }
+        manager = window?.undoManager
+        if let model { steps.renew(model, in: manager) }
+      }
     }
   }
 
@@ -249,7 +275,7 @@ private struct FeaturesMix: View, Animatable {
       if turn > 0 {
         list
           .environment(\.featuresMix, isMixing)
-          .environment(\.featuresHelp, isMixing ? max(0, (turn - 0.7) / 0.3) : 1)
+          .environment(\.showsFeatureHelp, !isMixing || turn > 0.7)
           .opacity(min(1, max(0, (turn - 0.28) / 0.6 + (turn == 1 ? 1 : 0))))
           .allowsHitTesting(turn > 0.5)
       }
@@ -321,8 +347,10 @@ private struct FeaturesTravel: View {
     case .icon:
       let tile: CGFloat = idiom.size(24, touch: 30), small = 11 * unit, large = tile * 0.55 * 0.86
       Image(systemName: feature.systemImage)
-        .font(.system(size: small + (large - small) * turn, weight: .medium))
+        // One size, scaled: a size of its own in every frame made the system look the symbol up in every frame.
+        .font(.system(size: large, weight: .medium))
         .foregroundStyle(feature.hue.glyph)
+        .scaleEffect((small + (large - small) * turn) / large)
         .frame(width: tile, height: tile)
         .background { RoundedRectangle(cornerRadius: tile * 0.29, style: .continuous).fill(feature.hue.soft()).opacity(turn) }
         .opacity(isOn ? 1 : 1 - turn * 0.55)
@@ -547,9 +575,11 @@ private struct FeaturesRestore: View {
 }
 
 private struct FeatureHelpComing: ViewModifier {
-  @Environment(\.featuresHelp) private var amount
+  @Environment(\.showsFeatureHelp) private var isShown
 
-  func body(content: Content) -> some View { content.opacity(amount) }
+  func body(content: Content) -> some View {
+    content.opacity(isShown ? 1 : 0).animation(isShown ? .easeOut(duration: 0.1).kitSlowed : nil, value: isShown)
+  }
 }
 
 private struct FeatureCardMark: ViewModifier {
